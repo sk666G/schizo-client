@@ -58,9 +58,11 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -630,9 +632,45 @@ public class SearchModule extends Module {
    private void onRespawnPacket(
       PacketEvent.Receive event
    ) {
-      if (event.getPacket() instanceof ClientboundRespawnPacket) {
-         ClientAccess.schizoMinecraft.executeIfPossible(this::resetChunkScanner);
+      if (event.isCancelled()
+         || !this.isToggled()
+         || !(event.getPacket() instanceof ClientboundRespawnPacket)) {
+         return;
       }
+
+      Minecraft minecraft = ClientAccess.schizoMinecraft;
+      Connection packetConnection = event.getConnection();
+      if (minecraft == null || packetConnection == null) {
+         return;
+      }
+
+      long expectedGeneration = this.getLifecycleGeneration();
+      minecraft.executeIfPossible(() -> {
+         if (ClientAccess.schizoMinecraft != minecraft
+            || !SearchPacketSessionPolicy.shouldResetForRespawn(
+               this.isToggled(),
+               this.getLifecycleGeneration(),
+               expectedGeneration,
+               packetConnection,
+               ClientAccess.currentPlayConnection()
+            )) {
+            return;
+         }
+
+         this.resetChunkScanner();
+      });
+   }
+
+   static boolean shouldResetForRespawn(
+      boolean moduleEnabled,
+      long currentGeneration,
+      long expectedGeneration,
+      Object packetConnection,
+      Object activeConnection
+   ) {
+      return SearchPacketSessionPolicy.shouldResetForRespawn(
+         moduleEnabled, currentGeneration, expectedGeneration, packetConnection, activeConnection
+      );
    }
 
    public static void bindModules(ModuleRegistry registry) {
