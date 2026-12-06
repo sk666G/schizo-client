@@ -80,16 +80,19 @@ public class ChunkScanner implements ClientAccess {
       }
    }
 
-   public synchronized void restartExecutor() {
-      this.sessionGeneration++;
-      this.awaitCallbacks();
-      ExecutorService previous = this.executor;
+   public void restartExecutor() {
+      ExecutorService previous;
+      synchronized (this) {
+         this.sessionGeneration++;
+         previous = this.executor;
+         this.executor = this.running && this.workerCount > 0
+            ? createExecutor(this.workerCount)
+            : null;
+      }
       if (previous != null) {
          previous.shutdownNow();
       }
-      this.executor = this.running && this.workerCount > 0
-         ? createExecutor(this.workerCount)
-         : null;
+      this.awaitCallbacks();
    }
 
    public ChunkScanner(int workerCount, BiConsumer chunkLoadCallback, BiConsumer chunkUnloadCallback, BiConsumer blockUpdateCallback) {
@@ -264,16 +267,19 @@ public class ChunkScanner implements ClientAccess {
       return this.sessionGeneration;
    }
 
-   public synchronized void stop() {
-      if (!this.running) {
-         return;
+   public void stop() {
+      ExecutorService previous;
+      synchronized (this) {
+         if (!this.running) {
+            return;
+         }
+         this.running = false;
+         this.sessionGeneration++;
+         previous = this.executor;
+         this.executor = null;
+         this.observedLevel = null;
       }
-      this.running = false;
-      this.sessionGeneration++;
       ClientAccess.eventBus.unsubscribe(this);
-      ExecutorService previous = this.executor;
-      this.executor = null;
-      this.observedLevel = null;
       if (previous != null) {
          previous.shutdownNow();
       }
