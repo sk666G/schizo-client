@@ -35,6 +35,7 @@ import dev.schizo.client.modules.hud.ModuleListModule;
 import dev.schizo.client.modules.hud.MusicModule;
 import dev.schizo.client.modules.hud.PlayerModelModule;
 import dev.schizo.client.modules.hud.PositionModule;
+import dev.schizo.client.modules.hud.TargetHudModule;
 import dev.schizo.client.modules.hud.TextRadarModule;
 import dev.schizo.client.modules.hud.TotemsModule;
 import dev.schizo.client.modules.hud.WatermarkModule;
@@ -67,6 +68,7 @@ public final class HudModuleRegistry implements ClientAccess, JsonConfigurable {
       ClientContext.moduleRegistry.registerModule(new EffectsModule());
       ClientContext.moduleRegistry.registerModule(new WelcomerModule());
       ClientContext.moduleRegistry.registerModule(new PositionModule());
+      ClientContext.moduleRegistry.registerModule(new TargetHudModule());
       ClientContext.moduleRegistry.registerModule(new DirectionModule());
       ClientContext.moduleRegistry.registerModule(new TextRadarModule());
       ClientContext.moduleRegistry.registerModule(new MetricsModule());
