@@ -17,7 +17,6 @@ import dev.schizo.client.settings.RegistrySetSetting;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Set;
-import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 
@@ -108,13 +107,10 @@ public class GlintRegistry implements JsonConfigurable {
    ) {
       RegistrySetSetting<Item> selectedItems = this.getItems(mode);
       boolean wasSelected = (selectedItems.getValue()).contains(item);
-      RegistrySetSetting<Item> neverSetting = this.neverItems;
-      (neverSetting.getValue()).removeIf((Predicate<Item>)configuredItem -> configuredItem.equals(item));
-      RegistrySetSetting<Item> alwaysSetting = this.alwaysItems;
-      (alwaysSetting.getValue()).removeIf((Predicate<Item>)configuredItem -> configuredItem.equals(item));
+      this.neverItems.modifyEntries(items -> items.remove(item));
+      this.alwaysItems.modifyEntries(items -> items.remove(item));
       if (!wasSelected) {
-         RegistrySetSetting<Item> additionItems = this.getItems(mode);
-         (additionItems.getValue()).add(item);
+         selectedItems.addEntry(item);
       }
 
       return !wasSelected;
