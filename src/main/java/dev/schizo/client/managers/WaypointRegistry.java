@@ -24,6 +24,9 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 
@@ -101,11 +104,11 @@ public final class WaypointRegistry extends AbstractRegistry<Waypoint> implement
       }
 
       List<Waypoint> loaded = new ArrayList<>();
+      Set<WaypointIdentity> identities = new HashSet<>();
       for (JsonElement element : waypointArray) {
          try {
             Waypoint waypoint = ClientAccess.gson.fromJson(element, Waypoint.class);
-            if (!isValidWaypoint(waypoint)
-               || loaded.stream().anyMatch(existing -> hasSameIdentity(existing, waypoint))) {
+            if (!isValidWaypoint(waypoint) || !identities.add(identityOf(waypoint))) {
                continue;
             }
             loaded.add(waypoint);
@@ -226,6 +229,15 @@ public final class WaypointRegistry extends AbstractRegistry<Waypoint> implement
          && Double.isFinite(waypoint.getY())
          && Double.isFinite(waypoint.getZ());
    }
+
+   private static WaypointIdentity identityOf(Waypoint waypoint) {
+      return new WaypointIdentity(
+         waypoint.getName().toLowerCase(Locale.ROOT),
+         waypoint.getServer().toLowerCase(Locale.ROOT)
+      );
+   }
+
+   private record WaypointIdentity(String name, String server) {}
 
    static boolean hasSameIdentity(Waypoint first, Waypoint second) {
       if (first == null || second == null) {
