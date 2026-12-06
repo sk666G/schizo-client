@@ -28,6 +28,7 @@ import dev.schizo.client.settings.BooleanSetting;
 import dev.schizo.client.settings.NumberSetting;
 import dev.schizo.client.settings.Setting;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -114,15 +115,17 @@ public class AutoToolModule extends Module {
          && this.swapBackSlot < 36
          ? player.getInventory().getItem(this.swapBackSlot)
          : null;
+      Connection activeConnection = minecraft == null ? null : ClientAccess.currentPlayConnection();
+      boolean worldAvailable = minecraft != null && !this.isWorldUnavailable();
 
       if (!AutoToolSwapRestorePolicy.canRestoreInventorySwap(
-         !this.isWorldUnavailable(),
+         worldAvailable,
          this.inventorySwapPlayer,
          player,
          this.inventorySwapMenu,
          player == null ? null : player.containerMenu,
          this.inventorySwapConnection,
-         ClientAccess.currentPlayConnection(),
+         activeConnection,
          this.inventorySwapToolStack,
          activeToolStack,
          this.inventorySwapReplacedStack,
