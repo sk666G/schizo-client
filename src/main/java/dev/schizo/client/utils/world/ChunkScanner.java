@@ -130,6 +130,10 @@ public class ChunkScanner implements ClientAccess {
 
    @EventHandler
    public void onPacketReceive(PacketEvent.Receive event) {
+      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+         return;
+      }
+
       ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
       long expectedGeneration = this.sessionGeneration;
       if (!this.isCurrentSession(expectedGeneration, expectedLevel)) {
