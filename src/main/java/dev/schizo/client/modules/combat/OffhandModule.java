@@ -376,6 +376,10 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
    }
    @EventHandler
    private void onPacketReceive(PacketEvent.Receive event) {
+      if (event.isCancelled()) {
+         return;
+      }
+
       Packet<?> packet = event.getPacket();
       if (!(packet instanceof ClientboundEntityEventPacket)
          && !(packet instanceof ClientboundAddEntityPacket)
