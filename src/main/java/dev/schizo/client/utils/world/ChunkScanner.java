@@ -21,6 +21,7 @@ import java.util.Iterator;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BooleanSupplier;
 import java.util.function.BiConsumer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 public class ChunkScanner implements ClientAccess {
    private final int workerCount;
+   private final Object callbackLock = new Object();
    private final BiConsumer chunkLoadCallback;
    private final BiConsumer chunkUnloadCallback;
    private final BiConsumer blockUpdateCallback;
@@ -78,15 +80,19 @@ public class ChunkScanner implements ClientAccess {
       }
    }
 
-   public synchronized void restartExecutor() {
-      this.sessionGeneration++;
-      ExecutorService previous = this.executor;
+   public void restartExecutor() {
+      ExecutorService previous;
+      synchronized (this) {
+         this.sessionGeneration++;
+         previous = this.executor;
+         this.executor = this.running && this.workerCount > 0
+            ? createExecutor(this.workerCount)
+            : null;
+      }
+      this.awaitCallbacks();
       if (previous != null) {
          previous.shutdownNow();
       }
-      this.executor = this.running && this.workerCount > 0
-         ? createExecutor(this.workerCount)
-         : null;
    }
 
    public ChunkScanner(int workerCount, BiConsumer chunkLoadCallback, BiConsumer chunkUnloadCallback, BiConsumer blockUpdateCallback) {
@@ -214,7 +220,8 @@ public class ChunkScanner implements ClientAccess {
          return;
       }
       if (this.workerCount == 0) {
-         action.run();
+         runCallbackIfCurrentSession(this.callbackLock,
+            () -> this.isCurrentSession(expectedGeneration, expectedLevel), action);
          return;
       }
 
@@ -223,11 +230,11 @@ public class ChunkScanner implements ClientAccess {
          return;
       }
       try {
-         target.execute(() -> {
-            if (this.isCurrentSession(expectedGeneration, expectedLevel)) {
-               action.run();
-            }
-         });
+         target.execute(() -> runCallbackIfCurrentSession(
+            this.callbackLock,
+            () -> this.isCurrentSession(expectedGeneration, expectedLevel),
+            action
+         ));
       } catch (RejectedExecutionException ignoredDuringShutdown) {
          // A concurrent stop/restart owns cancellation of work that has not started yet.
       }
@@ -260,18 +267,40 @@ public class ChunkScanner implements ClientAccess {
       return this.sessionGeneration;
    }
 
-   public synchronized void stop() {
-      if (!this.running) {
-         return;
+   public void stop() {
+      ExecutorService previous;
+      synchronized (this) {
+         if (!this.running) {
+            return;
+         }
+         this.running = false;
+         this.sessionGeneration++;
+         previous = this.executor;
+         this.executor = null;
+         this.observedLevel = null;
+         ClientAccess.eventBus.unsubscribe(this);
       }
-      this.running = false;
-      this.sessionGeneration++;
-      ClientAccess.eventBus.unsubscribe(this);
-      ExecutorService previous = this.executor;
-      this.executor = null;
-      this.observedLevel = null;
+      this.awaitCallbacks();
       if (previous != null) {
          previous.shutdownNow();
+      }
+   }
+
+   private void awaitCallbacks() {
+      synchronized (this.callbackLock) {
+         // Acquiring this lock waits for any callback already in progress.
+      }
+   }
+
+   static boolean runCallbackIfCurrentSession(
+      Object callbackLock, BooleanSupplier isCurrentSession, Runnable action
+   ) {
+      synchronized (callbackLock) {
+         if (!isCurrentSession.getAsBoolean()) {
+            return false;
+         }
+         action.run();
+         return true;
       }
    }
 
