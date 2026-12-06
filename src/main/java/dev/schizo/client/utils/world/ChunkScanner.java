@@ -275,7 +275,8 @@ public class ChunkScanner implements ClientAccess {
       return Executors.newFixedThreadPool(requestedWorkers);
    }
 
-   @EventHandler(priority = -200)
+   // Run before default-priority module callbacks so they scan with the new generation.
+   @EventHandler(priority = 200)
    private void onLocalPlayerTickEvent(LocalPlayerTickEvent event) {
       ClientLevel currentLevel = ClientAccess.schizoMinecraft.level;
       if (isLevelReplacement(this.observedLevel, currentLevel)) {
