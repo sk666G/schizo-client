@@ -12,8 +12,11 @@ package dev.schizo.client.modules.hud;
 
 import dev.schizo.client.ClientAccess;
 import dev.schizo.client.ClientContext;
+import dev.schizo.client.events.EventHandler;
+import dev.schizo.client.events.MinecraftDisconnectEvent;
 import dev.schizo.client.modules.HudWidgetModule;
 import dev.schizo.client.modules.combat.AuraModule;
+import dev.schizo.client.managers.AliasRegistry;
 import dev.schizo.client.render.ColorUtils;
 import dev.schizo.client.render.FontRenderer;
 import dev.schizo.client.render.GuiDrawUtils;
@@ -21,12 +24,14 @@ import dev.schizo.client.render.ResizableHudWidgetRenderer;
 import dev.schizo.client.settings.BooleanSetting;
 import dev.schizo.client.settings.Setting;
 import dev.schizo.client.settings.options.HudAnchor;
+import dev.schizo.client.utils.FloatAnimation;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 
 public final class TargetHudModule extends HudWidgetModule {
@@ -39,6 +44,8 @@ public final class TargetHudModule extends HudWidgetModule {
 
    private final Setting<Boolean> distanceSetting;
    private final Setting<Boolean> absorptionSetting;
+   private final FloatAnimation visibilityAnimation = new FloatAnimation();
+   private LivingEntity lastTarget;
 
    private LivingEntity getTarget() {
       LocalPlayer player = ClientAccess.schizoMinecraft.player;
@@ -63,59 +70,84 @@ public final class TargetHudModule extends HudWidgetModule {
       return null;
    }
 
+   private String getTargetName(LivingEntity target) {
+      if (target instanceof Player player) {
+         AliasRegistry aliases = ClientContext.aliasRegistry;
+         if (aliases != null) {
+            return aliases.getPlayerAlias(player);
+         }
+      }
+      return target.getDisplayName().getString();
+   }
+
    @Override
    public float[] calculateDimensions() {
-      if (this.getTarget() == null && !this.isInHudEditor()) {
-         return this.dimensions(0.0F, 0.0F);
+      LivingEntity target = this.getTarget();
+      if (target != null) {
+         this.lastTarget = target;
+         this.visibilityAnimation.setTarget(1.0F, 140L);
+      } else if (this.isInHudEditor()) {
+         this.visibilityAnimation.setValue(1.0F);
+      } else {
+         this.visibilityAnimation.setTarget(0.0F, 140L);
       }
-      return this.dimensions(WIDTH, HEIGHT);
+
+      if (this.isInHudEditor() || this.visibilityAnimation.getValue() > 0.01F) {
+         return this.dimensions(WIDTH, HEIGHT);
+      }
+      return this.dimensions(0.0F, 0.0F);
    }
 
    @Override
    public void renderContent(PoseStack poses) {
-      LocalPlayer player = ClientAccess.schizoMinecraft.player;
-      if (player == null) {
-         return;
+      LivingEntity currentTarget = this.getTarget();
+      boolean preview = currentTarget == null && this.isInHudEditor();
+      if (currentTarget != null) {
+         this.lastTarget = currentTarget;
       }
 
-      LivingEntity target = this.getTarget();
-      boolean preview = target == null && this.isInHudEditor();
+      LivingEntity target = currentTarget != null ? currentTarget : this.lastTarget;
       if (target == null && !preview) {
          return;
       }
 
-      String name = preview ? "Target Player" : target.getDisplayName().getString();
+      LocalPlayer player = ClientAccess.schizoMinecraft.player;
       float health = preview ? 18.0F : target.getHealth();
       float maxHealth = preview ? 20.0F : target.getMaxHealth();
       float absorption = preview ? 0.0F : target.getAbsorptionAmount();
-      float distance = preview ? 12.4F : player.distanceTo(target);
+      float distance = preview ? 12.4F : player == null ? 0.0F : player.distanceTo(target);
+      float opacity = preview ? 1.0F : this.visibilityAnimation.getValue();
 
-      Color accent = this.getHudColor(0.0F);
-      GuiDrawUtils.fillRect(poses, 0.0F, 0.0F, WIDTH, HEIGHT, BACKGROUND);
+      Color accent = ColorUtils.multiplyAlpha(this.getHudColor(this.getRenderer().getY()), opacity);
+      GuiDrawUtils.fillRect(poses, 0.0F, 0.0F, WIDTH, HEIGHT, ColorUtils.multiplyAlpha(BACKGROUND, opacity));
       GuiDrawUtils.fillRect(poses, 0.0F, 0.0F, 2.0F, HEIGHT, accent);
-      GuiDrawUtils.drawRectOutline(poses, 0.0F, 0.0F, WIDTH, HEIGHT, BORDER);
+      GuiDrawUtils.drawRectOutline(poses, 0.0F, 0.0F, WIDTH, HEIGHT, ColorUtils.multiplyAlpha(BORDER, opacity));
 
       FontRenderer font = FontRenderer.INSTANCE;
+      String name = preview ? "Target Player" : this.getTargetName(target);
       String displayName = this.fitName(name, font, WIDTH - 14.0F);
-      font.drawWithShadow(poses, displayName, 7.0F, 4.0F, Color.WHITE);
+      font.drawWithShadow(poses, displayName, 7.0F, 4.0F,
+         ColorUtils.multiplyAlpha(Color.WHITE, opacity));
 
       String healthText = TargetHudMath.formatHealth(health) + " / " + TargetHudMath.formatHealth(maxHealth);
-      font.drawWithShadow(poses, healthText, 7.0F, 16.0F, new Color(218, 222, 230));
+      font.drawWithShadow(poses, healthText, 7.0F, 16.0F,
+         ColorUtils.multiplyAlpha(new Color(218, 222, 230), opacity));
       if (this.distanceSetting.getValue()) {
          String distanceText = TargetHudMath.formatDistance(distance) + "m";
          float distanceX = WIDTH - 7.0F - font.getWidth(distanceText);
-         font.drawWithShadow(poses, distanceText, distanceX, 16.0F, new Color(166, 174, 188));
+         font.drawWithShadow(poses, distanceText, distanceX, 16.0F,
+            ColorUtils.multiplyAlpha(new Color(166, 174, 188), opacity));
       }
 
       float barLeft = 7.0F;
       float barTop = 29.0F;
       float barWidth = WIDTH - 14.0F;
-      GuiDrawUtils.fillRect(poses, barLeft, barTop, barLeft + barWidth, barTop + 3.0F, TRACK);
+      GuiDrawUtils.fillRect(poses, barLeft, barTop, barLeft + barWidth, barTop + 3.0F,
+         ColorUtils.multiplyAlpha(TRACK, opacity));
 
       float healthWidth = barWidth * TargetHudMath.healthFraction(health, maxHealth);
       if (healthWidth > 0.0F) {
-         GuiDrawUtils.fillRect(poses, barLeft, barTop, barLeft + healthWidth, barTop + 3.0F,
-            ColorUtils.withAlpha(accent, 0.95F));
+         GuiDrawUtils.fillRect(poses, barLeft, barTop, barLeft + healthWidth, barTop + 3.0F, accent);
       }
 
       if (this.absorptionSetting.getValue() && absorption > 0.0F) {
@@ -123,7 +155,8 @@ public final class TargetHudModule extends HudWidgetModule {
             barWidth * TargetHudMath.healthFraction(absorption, maxHealth));
          if (absorptionWidth > 0.0F) {
             GuiDrawUtils.fillRect(poses, barLeft + healthWidth, barTop,
-               barLeft + healthWidth + absorptionWidth, barTop + 3.0F, ABSORPTION);
+               barLeft + healthWidth + absorptionWidth, barTop + 3.0F,
+               ColorUtils.multiplyAlpha(ABSORPTION, opacity));
          }
       }
    }
@@ -140,6 +173,18 @@ public final class TargetHudModule extends HudWidgetModule {
          display += "…";
       }
       return display;
+   }
+
+   @EventHandler
+   private void onMinecraftDisconnect(MinecraftDisconnectEvent event) {
+      this.lastTarget = null;
+      this.visibilityAnimation.setValue(0.0F);
+   }
+
+   @Override
+   public void onDisable() {
+      this.lastTarget = null;
+      this.visibilityAnimation.setValue(0.0F);
    }
 
    public TargetHudModule() {
