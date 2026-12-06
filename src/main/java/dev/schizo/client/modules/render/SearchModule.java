@@ -58,9 +58,11 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -459,12 +461,19 @@ public class SearchModule extends Module {
       boolean limitRange = !this.rangeSetting.isAtMaximum();
       float range = this.rangeSetting.getValue();
       float squaredRange = range * range;
+      LocalPlayer player = ClientAccess.schizoMinecraft.player;
+      if (limitRange && player == null) {
+         return;
+      }
+      Vec3 eyePosition = limitRange ? player.getEyePosition() : null;
 
       this.blocksByPosition.forEach((position, result) -> {
-         result.updateVisibility();
-         if (limitRange && this.isOutsideRange(position, squaredRange)) {
+         if (limitRange && !SearchRenderRangePolicy.isWithinSquaredRange(
+            eyePosition, position, squaredRange
+         )) {
             return;
          }
+         result.updateVisibility();
 
          if (result.visible) {
             if (drawFill) {
@@ -623,9 +632,33 @@ public class SearchModule extends Module {
    private void onRespawnPacket(
       PacketEvent.Receive event
    ) {
-      if (event.getPacket() instanceof ClientboundRespawnPacket) {
-         ClientAccess.schizoMinecraft.executeIfPossible(this::resetChunkScanner);
+      if (event.isCancelled()
+         || !this.isToggled()
+         || !(event.getPacket() instanceof ClientboundRespawnPacket)) {
+         return;
       }
+
+      Minecraft minecraft = ClientAccess.schizoMinecraft;
+      Connection packetConnection = event.getConnection();
+      if (minecraft == null || packetConnection == null) {
+         return;
+      }
+
+      long expectedGeneration = this.getLifecycleGeneration();
+      minecraft.executeIfPossible(() -> {
+         if (ClientAccess.schizoMinecraft != minecraft
+            || !SearchPacketSessionPolicy.shouldResetForRespawn(
+               this.isToggled(),
+               this.getLifecycleGeneration(),
+               expectedGeneration,
+               packetConnection,
+               ClientAccess.currentPlayConnection()
+            )) {
+            return;
+         }
+
+         this.resetChunkScanner();
+      });
    }
 
    public static void bindModules(ModuleRegistry registry) {
