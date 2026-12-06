@@ -289,12 +289,12 @@ public class ChunkScanner implements ClientAccess {
       return observedLevel != currentLevel;
    }
 
-   @EventHandler
+   @EventHandler(priority = 200)
    private void onConnectScreenConnectEvent(ConnectScreenConnectEvent event) {
       this.restartExecutor();
    }
 
-   @EventHandler
+   @EventHandler(priority = 200)
    private void onMinecraftDisconnectEvent(MinecraftDisconnectEvent event) {
       this.restartExecutor();
    }
