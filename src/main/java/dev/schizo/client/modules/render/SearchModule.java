@@ -661,18 +661,6 @@ public class SearchModule extends Module {
       });
    }
 
-   static boolean shouldResetForRespawn(
-      boolean moduleEnabled,
-      long currentGeneration,
-      long expectedGeneration,
-      Object packetConnection,
-      Object activeConnection
-   ) {
-      return SearchPacketSessionPolicy.shouldResetForRespawn(
-         moduleEnabled, currentGeneration, expectedGeneration, packetConnection, activeConnection
-      );
-   }
-
    public static void bindModules(ModuleRegistry registry) {
       colorsModule = (ColorsModule)registry.getModule(
          ColorsModule.class
