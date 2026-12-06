@@ -27,6 +27,7 @@ import dev.schizo.client.utils.chat.ChatUtils;
 import dev.schizo.client.settings.SettingLabelCondition;
 import dev.schizo.client.utils.entity.PlayerStateUtils;
 import dev.schizo.client.utils.inventory.InventoryUtils;
+import dev.schizo.client.utils.inventory.InventoryClickBatch;
 import dev.schizo.client.utils.world.WorldUtils;
 import dev.schizo.client.managers.ModuleRegistry;
 import dev.schizo.client.modules.Module;
@@ -45,11 +46,13 @@ import java.util.Iterator;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -57,12 +60,14 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent.ShowText;
 import net.minecraft.network.chat.MessageSignature;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
@@ -275,7 +280,8 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
       DataComponentType targetFoodComponent = DataComponents.FOOD;
       if (targetSlotStack.has(targetFoodComponent) && !this.tickAllowsSwap) return;
 
-      this.beginInventorySwap();
+      int selectedContainerSlot = chosenContainerSlot;
+      InventoryClickBatch.run(this::beginInventorySwap, () -> {
       if (!carriedStackBeforeSwap.isEmpty()) {
          if (!InventoryUtils.isInventoryFull()) {
             Item emptyItem = Items.AIR;
@@ -292,21 +298,21 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
          useDirectSwap = carriedStackForDirectSwap.isEmpty();
       }
       if (useDirectSwap) {
-         this.previousSwapSlot = chosenContainerSlot;
+         this.previousSwapSlot = selectedContainerSlot;
          MultiPlayerGameMode swapGameMode = ClientAccess.schizoMinecraft.gameMode;
          ClickType swapClick = ClickType.SWAP;
          LocalPlayer swapPlayer = ClientAccess.schizoMinecraft.player;
-         swapGameMode.handleInventoryMouseClick(containerId, chosenContainerSlot, 40, swapClick, swapPlayer);
+         swapGameMode.handleInventoryMouseClick(containerId, selectedContainerSlot, 40, swapClick, swapPlayer);
 
          this.swapDelayTimer.reset();
       } else {
-         this.swapSlotToOffhand(chosenContainerSlot);
-         this.previousSwapSlot = chosenContainerSlot;
+         this.swapSlotToOffhand(selectedContainerSlot);
+         this.previousSwapSlot = selectedContainerSlot;
       }
       this.previousMenuClass = menuClass;
 
       RECENT_SWAP_TIMER.reset();
-      this.endInventorySwap();
+      }, this::endInventorySwap);
       KeyMapping useKey = ClientAccess.schizoMinecraft.options.keyUse;
       if (KeyUtils.isPhysicallyDown(useKey)) {
          DataComponentType swapFoodComponent = DataComponents.FOOD;
@@ -372,55 +378,92 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
    }
    @EventHandler
    private void onPacketReceive(PacketEvent.Receive event) {
-      if (event.getPacket() instanceof ClientboundEntityEventPacket entityEventPacket) {
-         if (!this.shouldDiscardTotem()) {
-            if (this.canUseCurrentMenu()) {
-               if (entityEventPacket.getEntity(ClientAccess.schizoMinecraft.level) == ClientAccess.schizoMinecraft.player) {
-                  byte entityEventId = entityEventPacket.getEventId();
-                  if (entityEventId == 35) {
-                     ItemStack mainhandStack = ClientAccess.schizoMinecraft.player.getMainHandItem();
-                     Item mainhandTotemItem = Items.TOTEM_OF_UNDYING;
-                     if (mainhandStack.is(mainhandTotemItem)) {
-                        LocalPlayer shrinkingPlayer = ClientAccess.schizoMinecraft.player;
+      if (event.isCancelled()) {
+         return;
+      }
 
-                        shrinkingPlayer.getMainHandItem().shrink(1);
-                     } else {
-                        ItemStack offhandStack = ClientAccess.schizoMinecraft.player.getOffhandItem();
-                        Item offhandTotemItem = Items.TOTEM_OF_UNDYING;
-                        if (offhandStack.is(offhandTotemItem)) {
-                           LocalPlayer shrinkingPlayer = ClientAccess.schizoMinecraft.player;
+      Packet<?> packet = event.getPacket();
+      if (!(packet instanceof ClientboundEntityEventPacket)
+         && !(packet instanceof ClientboundAddEntityPacket)
+         && !(packet instanceof ClientboundPlayerCombatKillPacket)) {
+         return;
+      }
 
-                           shrinkingPlayer.getOffhandItem().shrink(1);
-                        }
-                     }
+      Minecraft minecraft = ClientAccess.schizoMinecraft;
+      Connection packetConnection = event.getConnection();
+      if (minecraft == null || packetConnection == null) {
+         return;
+      }
 
-                     this.totemPopTimer.reset();
-                     if (!shouldUseStrictTick()) {
-                        this.swapToChosenItem();
-                     }
-                  }
-               }
+      long expectedGeneration = this.getLifecycleGeneration();
+      minecraft.execute(() -> this.handlePacketOnClientThread(
+         packet, packetConnection, minecraft, expectedGeneration
+      ));
+   }
+
+   private void handlePacketOnClientThread(
+      Packet<?> packet, Connection packetConnection, Minecraft minecraft, long expectedGeneration
+   ) {
+      if (ClientAccess.schizoMinecraft != minecraft
+         || !OffhandPacketSessionPolicy.isCurrentSession(
+            this.isToggled(),
+            this.getLifecycleGeneration(),
+            expectedGeneration,
+            packetConnection,
+            ClientAccess.currentPlayConnection()
+         )) {
+         return;
+      }
+
+      LocalPlayer player = minecraft.player;
+      ClientLevel level = minecraft.level;
+      if (player == null || level == null) {
+         return;
+      }
+
+      if (packet instanceof ClientboundEntityEventPacket entityEventPacket) {
+         if (entityEventPacket.getEventId() != 35
+            || entityEventPacket.getEntity(level) != player
+            || this.shouldDiscardTotem()
+            || !this.canUseCurrentMenu()) {
+            return;
+         }
+
+         ItemStack mainhandStack = player.getMainHandItem();
+         if (mainhandStack.is(Items.TOTEM_OF_UNDYING)) {
+            player.getMainHandItem().shrink(1);
+         } else {
+            ItemStack offhandStack = player.getOffhandItem();
+            if (offhandStack.is(Items.TOTEM_OF_UNDYING)) {
+               player.getOffhandItem().shrink(1);
             }
          }
-      }
-      if (event.getPacket() instanceof ClientboundAddEntityPacket addEntityPacket) {
-         if (this.lethalDamageTracker.isLethalCheckEnabled()) {
-            if (addEntityPacket.getType() == EntityType.END_CRYSTAL) {
-               Vec3 crystalPosition = new Vec3(addEntityPacket.getX(), addEntityPacket.getY(), addEntityPacket.getZ());
 
-               if (this.lethalDamageTracker.isCrystalLethal(crystalPosition)) {
-                  if (!shouldUseStrictTick()) {
-                     this.swapToChosenItem();
-                  }
-               }
+         this.totemPopTimer.reset();
+         if (!shouldUseStrictTick()) {
+            this.swapToChosenItem();
+         }
+         return;
+      }
+
+      if (packet instanceof ClientboundAddEntityPacket addEntityPacket) {
+         if (this.lethalDamageTracker.isLethalCheckEnabled()
+            && addEntityPacket.getType() == EntityType.END_CRYSTAL) {
+            Vec3 crystalPosition = new Vec3(
+               addEntityPacket.getX(), addEntityPacket.getY(), addEntityPacket.getZ()
+            );
+            if (this.lethalDamageTracker.isCrystalLethal(crystalPosition)
+               && !shouldUseStrictTick()) {
+               this.swapToChosenItem();
             }
          }
+         return;
       }
-      if (event.getPacket() instanceof ClientboundPlayerCombatKillPacket) {
-         ItemStack offhandStackAtDeath = ClientAccess.schizoMinecraft.player.getOffhandItem();
-         Item totemItem = Items.TOTEM_OF_UNDYING;
-         if (!offhandStackAtDeath.is(totemItem)) return;
-         this.reportDeathDiagnostics();
+
+      if (packet instanceof ClientboundPlayerCombatKillPacket) {
+         if (player.getOffhandItem().is(Items.TOTEM_OF_UNDYING)) {
+            this.reportDeathDiagnostics();
+         }
       }
    }
    private boolean shouldDiscardTotem() {
@@ -471,9 +514,13 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
       this.deathReportSent = true;
    }
    void endInventorySwap() {
-      ClientContext.inventoryStateManager.setClickBatching(false);
-      if (!(ClientAccess.schizoMinecraft.screen instanceof AbstractContainerScreen)) {
-         ClientContext.inventoryStateManager.close();
+      try {
+         ClientContext.inventoryStateManager.setClickBatching(false);
+      } finally {
+         if (ClientAccess.schizoMinecraft != null
+            && !(ClientAccess.schizoMinecraft.screen instanceof AbstractContainerScreen)) {
+            ClientContext.inventoryStateManager.close();
+         }
       }
    }
    void beginInventorySwap() {
