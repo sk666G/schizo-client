@@ -1,3 +1,4 @@
+// Java 21 | Minecraft 1.21.11 Fabric client | Schizo
 package dev.schizo.client.render;
 
 import com.mojang.blaze3d.platform.NativeImage;
@@ -13,14 +14,14 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 
-/** Uploaded purple G image, not a reconstructed silhouette or font glyph. */
+/** Uploaded red G image, not a reconstructed silhouette or font glyph. */
 public final class ClientEmblem {
    public static final int WIDTH = 186;
    public static final int HEIGHT = 192;
-   public static final int PRIMARY = 0xFFA855F7;
+   public static final int PRIMARY = 0xFFFF0000;
    @Deprecated public static final int RED = PRIMARY;
-   public static final String RESOURCE = "/assets/schizo/textures/gui/branding/purple_g.png";
-   private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("schizo", "textures/gui/branding/purple_g.png");
+   public static final String RESOURCE = "/assets/schizo/textures/gui/branding/red_g.png";
+   private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("schizo", "textures/gui/branding/red_g.png");
    public static final String LOADING_RESOURCE = "/assets/schizo/textures/gui/branding/red_g.png";
    private static final Identifier LOADING_TEXTURE = Identifier.fromNamespaceAndPath("schizo", "textures/gui/branding/red_g.png");
 
@@ -70,7 +71,7 @@ public final class ClientEmblem {
          MipmapFontTexture::discardUploadedPixels);
    }
 
-   /** Honor existing callers' opacity without tinting the uploaded purple pixels. */
+   /** Honor existing callers' opacity without tinting the uploaded red pixels. */
    static int textureColor(int color) {
       return color | 0x00FFFFFF;
    }

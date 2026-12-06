@@ -1,3 +1,4 @@
+// Java 21 | Minecraft 1.21.11 Fabric client | Schizo
 package dev.schizo.client.render;
 
 import org.junit.jupiter.api.Test;
@@ -8,7 +9,7 @@ class ClientEmblemTest {
       try (var stream = ClientEmblemTest.class.getResourceAsStream(ClientEmblem.RESOURCE)) {
          assertNotNull(stream);
          byte[] bytes = stream.readAllBytes();
-         assertEquals("88081e52f41d03c276d6b84e4df831b69e907a80c517b6177753ae818e330971",
+         assertEquals("2f1d579900476a60ddffc60a40fc3bebd874e83b87251b944cb08f26d9c75c9d",
             java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)));
          var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
          assertNotNull(image);
@@ -17,7 +18,7 @@ class ClientEmblemTest {
          assertTrue(image.getColorModel().hasAlpha());
          assertEquals(0, image.getRGB(0, 0) >>> 24);
          assertEquals(0, image.getRGB(image.getWidth()-1, image.getHeight()-1) >>> 24);
-         assertEquals(0xFFA855F7, ClientEmblem.PRIMARY);
+         assertEquals(0xFFFF0000, ClientEmblem.PRIMARY);
          assertEquals(0xFF000000, LoadingOverlayRenderer.BACKGROUND);
          assertEquals(0xFFFF0000, LoadingOverlayRenderer.EMBLEM_TINT);
          image.flush();
