@@ -62,4 +62,28 @@ class BlockBreakTrackerSessionBoundaryTest {
       assertFalse(BlockBreakTracker.matchesWorldContext(7, 7, null, null));
    }
 
+
+   @Test
+   void queuedPacketUpdatesRequireTheSameConnectionAsWellAsTheWorldAndGeneration() {
+      Object world = new Object();
+      Object currentConnection = new Object();
+      Object staleConnection = new Object();
+
+      assertTrue(BlockBreakTracker.matchesPacketContext(
+         7L, 7L, world, world, currentConnection, currentConnection
+      ));
+      assertFalse(BlockBreakTracker.matchesPacketContext(
+         7L, 8L, world, world, currentConnection, currentConnection
+      ));
+      assertFalse(BlockBreakTracker.matchesPacketContext(
+         7L, 7L, world, new Object(), currentConnection, currentConnection
+      ));
+      assertFalse(BlockBreakTracker.matchesPacketContext(
+         7L, 7L, world, world, staleConnection, currentConnection
+      ));
+      assertFalse(BlockBreakTracker.matchesPacketContext(
+         7L, 7L, world, world, currentConnection, null
+      ));
+   }
+
 }
