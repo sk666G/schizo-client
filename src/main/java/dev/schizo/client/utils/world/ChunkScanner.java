@@ -21,6 +21,7 @@ import java.util.Iterator;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BooleanSupplier;
 import java.util.function.BiConsumer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 public class ChunkScanner implements ClientAccess {
    private final int workerCount;
+   private final Object callbackLock = new Object();
    private final BiConsumer chunkLoadCallback;
    private final BiConsumer chunkUnloadCallback;
    private final BiConsumer blockUpdateCallback;
@@ -80,6 +82,7 @@ public class ChunkScanner implements ClientAccess {
 
    public synchronized void restartExecutor() {
       this.sessionGeneration++;
+      this.awaitCallbacks();
       ExecutorService previous = this.executor;
       if (previous != null) {
          previous.shutdownNow();
@@ -214,7 +217,8 @@ public class ChunkScanner implements ClientAccess {
          return;
       }
       if (this.workerCount == 0) {
-         action.run();
+         runCallbackIfCurrentSession(this.callbackLock,
+            () -> this.isCurrentSession(expectedGeneration, expectedLevel), action);
          return;
       }
 
@@ -223,11 +227,11 @@ public class ChunkScanner implements ClientAccess {
          return;
       }
       try {
-         target.execute(() -> {
-            if (this.isCurrentSession(expectedGeneration, expectedLevel)) {
-               action.run();
-            }
-         });
+         target.execute(() -> runCallbackIfCurrentSession(
+            this.callbackLock,
+            () -> this.isCurrentSession(expectedGeneration, expectedLevel),
+            action
+         ));
       } catch (RejectedExecutionException ignoredDuringShutdown) {
          // A concurrent stop/restart owns cancellation of work that has not started yet.
       }
@@ -272,6 +276,25 @@ public class ChunkScanner implements ClientAccess {
       this.observedLevel = null;
       if (previous != null) {
          previous.shutdownNow();
+      }
+      this.awaitCallbacks();
+   }
+
+   private void awaitCallbacks() {
+      synchronized (this.callbackLock) {
+         // Acquiring this lock waits for any callback already in progress.
+      }
+   }
+
+   static boolean runCallbackIfCurrentSession(
+      Object callbackLock, BooleanSupplier isCurrentSession, Runnable action
+   ) {
+      synchronized (callbackLock) {
+         if (!isCurrentSession.getAsBoolean()) {
+            return false;
+         }
+         action.run();
+         return true;
       }
    }
 
