@@ -193,7 +193,9 @@ public final class HoleManager implements ClientAccess {
          return;
       }
 
-      if (this.scanLevel != level || this.scanPlayer != player || this.scanOrigin == null) {
+      if (this.scanLevel != level || this.scanPlayer != player) {
+         this.beginSessionScan(level, player, player.blockPosition());
+      } else if (this.scanOrigin == null) {
          this.startScan(level, player, player.blockPosition());
       }
 
@@ -205,6 +207,12 @@ public final class HoleManager implements ClientAccess {
    @EventHandler
    private void onDisconnect(MinecraftDisconnectEvent event) {
       this.resetScanState(true);
+   }
+
+   void beginSessionScan(ClientLevel level, LocalPlayer player, BlockPos origin) {
+      this.holes = List.of();
+      this.inHole = false;
+      this.startScan(level, player, origin);
    }
 
    private void startScan(ClientLevel level, LocalPlayer player, BlockPos origin) {
