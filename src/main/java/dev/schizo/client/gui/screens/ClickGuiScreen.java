@@ -1,3 +1,4 @@
+// Java 21 | Minecraft 1.21.11 Fabric client | Schizo
 /*
  * ─────────────────────────────────────────────
  * Licensed under the MIT License.
@@ -816,7 +817,7 @@ public class ClickGuiScreen extends ClientScreen implements ClientAccess {
    }
 
    private static String floatingId(Panel panel) {
-      return panel instanceof ModuleCategoryPanel category ? category.category.name() : "GAME";
+      return panel instanceof ModuleCategoryPanel category ? category.category.name() : panel.getName();
    }
 
    private double positionSpanX(Panel panel) {
