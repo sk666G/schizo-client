@@ -17,6 +17,7 @@ import com.google.gson.GsonBuilder;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.Connection;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
@@ -38,6 +39,14 @@ public interface ClientAccess {
    default boolean isWorldUnavailable() {
       Minecraft minecraft = ClientAccess.schizoMinecraft;
       return minecraft == null || minecraft.player == null || minecraft.level == null;
+   }
+
+   static Connection currentPlayConnection() {
+      Minecraft minecraft = ClientAccess.schizoMinecraft;
+      if (minecraft == null || minecraft.player == null) {
+         return null;
+      }
+      return minecraft.player.connection.getConnection();
    }
 
    static String getVersion() {
