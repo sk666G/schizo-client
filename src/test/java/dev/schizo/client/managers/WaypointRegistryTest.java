@@ -237,4 +237,24 @@ class WaypointRegistryTest {
       assertEquals(64.0, first.getY(), 0.0);
    }
 
+
+   @Test
+   void bulkImportUsesTheSameUnicodeCaseIdentityAsRegistration() {
+      WaypointRegistry registry = new WaypointRegistry();
+      com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+      com.google.gson.JsonArray waypoints = new com.google.gson.JsonArray();
+      waypoints.add(dev.schizo.client.ClientAccess.gson.toJsonTree(new Waypoint(
+         "I", 1.0, 64.0, 1.0, "overworld", "example.org"
+      )));
+      waypoints.add(dev.schizo.client.ClientAccess.gson.toJsonTree(new Waypoint(
+         "ı", 2.0, 64.0, 2.0, "nether", "example.org"
+      )));
+      root.add("waypoints", waypoints);
+
+      registry.fromJson(root);
+
+      assertEquals(1, registry.getRegistry().size());
+      assertEquals("I", ((java.util.List<Waypoint>)registry.getRegistry()).getFirst().getName());
+   }
+
 }
