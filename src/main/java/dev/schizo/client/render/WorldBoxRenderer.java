@@ -1,3 +1,4 @@
+// Java 21 | Minecraft 1.21.11 Fabric client | Schizo
 /*
  * ─────────────────────────────────────────────
  * Licensed under the MIT License.
@@ -177,6 +178,32 @@ public final class WorldBoxRenderer implements ClientAccess {
       if (!(lineWidth <= 0.0F) && ARGB.alpha(color) > 0) {
          VertexGeometry.appendBoxOutline(lineVertices, poses.last(), bounds, lineWidth, color);
       }
+   }
+
+   public static void outlineCircle(
+      PoseStack poses, double centerX, double centerY, double centerZ,
+      float radius, int segments, Color color, float lineWidth
+   ) {
+      if (!Double.isFinite(centerX) || !Double.isFinite(centerY) || !Double.isFinite(centerZ)
+         || color == null || !Float.isFinite(radius) || radius <= 0.0F
+         || segments < 3 || segments > 256 || !Float.isFinite(lineWidth) || lineWidth <= 0.0F
+         || color.getAlpha() == 0) {
+         return;
+      }
+
+      Vec3 cameraPosition = ClientAccess.schizoMinecraft.getEntityRenderDispatcher().camera.position();
+      float relativeCenterX = (float)(centerX - cameraPosition.x());
+      float relativeCenterY = (float)(centerY - cameraPosition.y());
+      float relativeCenterZ = (float)(centerZ - cameraPosition.z());
+      int argb = color.hashCode();
+      VertexGeometry.forEachCircleSegment(radius, segments, (start, end) ->
+         VertexGeometry.appendLine(
+            lineVertices, poses.last(),
+            relativeCenterX + start.x(), relativeCenterY, relativeCenterZ + start.z(),
+            relativeCenterX + end.x(), relativeCenterY, relativeCenterZ + end.z(),
+            lineWidth, argb
+         )
+      );
    }
 
    public static void outlineFadingBox(
