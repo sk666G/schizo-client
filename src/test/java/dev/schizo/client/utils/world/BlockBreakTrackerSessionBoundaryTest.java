@@ -69,20 +69,17 @@ class BlockBreakTrackerSessionBoundaryTest {
       Object currentConnection = new Object();
       Object staleConnection = new Object();
 
-      assertTrue(BlockBreakTracker.matchesPacketContext(
-         7L, 7L, world, world, currentConnection, currentConnection
+      assertTrue(BlockBreakTracker.matchesPacketSession(
+         7L, 7L, currentConnection, currentConnection
       ));
-      assertFalse(BlockBreakTracker.matchesPacketContext(
-         7L, 8L, world, world, currentConnection, currentConnection
+      assertFalse(BlockBreakTracker.matchesPacketSession(
+         7L, 8L, currentConnection, currentConnection
       ));
-      assertFalse(BlockBreakTracker.matchesPacketContext(
-         7L, 7L, world, new Object(), currentConnection, currentConnection
+      assertFalse(BlockBreakTracker.matchesPacketSession(
+         7L, 7L, staleConnection, currentConnection
       ));
-      assertFalse(BlockBreakTracker.matchesPacketContext(
-         7L, 7L, world, world, staleConnection, currentConnection
-      ));
-      assertFalse(BlockBreakTracker.matchesPacketContext(
-         7L, 7L, world, world, currentConnection, null
+      assertFalse(BlockBreakTracker.matchesPacketSession(
+         7L, 7L, currentConnection, null
       ));
    }
 
