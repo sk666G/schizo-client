@@ -413,7 +413,6 @@ public class ESPModule extends Module {
             ESPRenderHelper fillColorHelper = this.renderHelper;
             WorldBoxRenderer.fillBox(fillPoses, interpolatedBounds, fillColorHelper.getEntityColor(entity, true));
             PoseStack outlinePoses = event.getPoseStack();
-            interpolatedBounds = BoundingBoxUtils.getRenderBounds(entity, partialTick);
             ESPRenderHelper outlineColorHelper = this.renderHelper;
             Color outlineColor = outlineColorHelper.getEntityColor(entity, false);
             Float configuredLineWidth = this.lineWidthSetting.getValue();
