@@ -102,9 +102,11 @@ public final class TotemPopTracker implements ClientAccess {
    }
 
    @EventHandler
-   private void onPacketReceive(
-      PacketEvent.Receive event
-   ) {
+   private void onPacketReceive(PacketEvent.Receive event) {
+      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+         return;
+      }
+
       if (event.getPacket() instanceof ClientboundEntityEventPacket entityEventPacket
          && entityEventPacket.getEventId() == 35) {
          int entityId = ((ClientboundEntityEventPacketAccessor)entityEventPacket).getId();

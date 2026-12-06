@@ -115,6 +115,9 @@ public class VelocityModule extends Module {
 
    @EventHandler
    private void onConnectionSendPacketEvent(PacketEvent.Send event) {
+      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+         return;
+      }
       if (this.isWorldUnavailable()) {
          return;
       }
@@ -141,9 +144,10 @@ public class VelocityModule extends Module {
    }
 
    @EventHandler
-   private void onPacketReceive(
-      PacketEvent.Receive event
-   ) {
+   private void onPacketReceive(PacketEvent.Receive event) {
+      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+         return;
+      }
       this.modeHandlers.getSelected().onReceivePacket(event);
    }
 
