@@ -64,8 +64,7 @@ class BlockBreakTrackerSessionBoundaryTest {
 
 
    @Test
-   void queuedPacketUpdatesRequireTheSameConnectionAsWellAsTheWorldAndGeneration() {
-      Object world = new Object();
+   void queuedPacketUpdatesRequireTheSameConnectionAndGeneration() {
       Object currentConnection = new Object();
       Object staleConnection = new Object();
 
