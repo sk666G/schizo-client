@@ -33,8 +33,10 @@ import java.util.Objects;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
 import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
@@ -81,14 +83,31 @@ public final class BlockBreakTracker implements ClientAccess {
       }
    }
 
-   private void dispatchSessionUpdate(long expectedGeneration, ClientLevel expectedLevel, Runnable action) {
-      if (expectedLevel == null) return;
-      ClientAccess.schizoMinecraft.executeIfPossible(() -> {
-         ClientLevel currentLevel = ClientAccess.schizoMinecraft.level;
-         if (matchesWorldContext(expectedGeneration, this.sessionGeneration, expectedLevel, currentLevel)) {
-            this.synchronizeWorld(currentLevel);
-            action.run();
+   private void dispatchSessionUpdate(
+      long expectedGeneration,
+      Minecraft expectedMinecraft,
+      Connection expectedConnection,
+      Runnable action
+   ) {
+      if (expectedMinecraft == null || expectedConnection == null) {
+         return;
+      }
+
+      expectedMinecraft.executeIfPossible(() -> {
+         ClientLevel currentLevel = expectedMinecraft.level;
+         if (ClientAccess.schizoMinecraft != expectedMinecraft
+            || currentLevel == null
+            || !matchesPacketSession(
+               expectedGeneration,
+               this.sessionGeneration,
+               expectedConnection,
+               ClientAccess.currentPlayConnection()
+            )) {
+            return;
          }
+
+         this.synchronizeWorld(currentLevel);
+         action.run();
       });
    }
 
@@ -96,6 +115,17 @@ public final class BlockBreakTracker implements ClientAccess {
                                       Object expectedLevel, Object currentLevel) {
       return expectedGeneration == currentGeneration
          && expectedLevel != null && expectedLevel == currentLevel;
+   }
+
+   static boolean matchesPacketSession(
+      long expectedGeneration,
+      long currentGeneration,
+      Object expectedConnection,
+      Object activeConnection
+   ) {
+      return expectedGeneration == currentGeneration
+         && expectedConnection != null
+         && expectedConnection == activeConnection;
    }
 
    void synchronizeWorld(Object level) {
@@ -248,18 +278,19 @@ public final class BlockBreakTracker implements ClientAccess {
 
    @EventHandler
    private void onPacketReceive(PacketEvent.Receive event) {
-      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+      Minecraft minecraft = ClientAccess.schizoMinecraft;
+      Connection packetConnection = event.getConnection();
+      if (minecraft == null || packetConnection == null
+         || !event.isFrom(ClientAccess.currentPlayConnection())) {
          return;
       }
 
       long expectedGeneration = this.sessionGeneration;
-      ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
-      if (expectedLevel == null) return;
       if (event.getPacket() instanceof ClientboundBlockDestructionPacket destructionPacket) {
          int progress = destructionPacket.getProgress();
          int breakerId = destructionPacket.getId();
          BlockPos position = destructionPacket.getPos().immutable();
-         this.dispatchSessionUpdate(expectedGeneration, expectedLevel, () -> {
+         this.dispatchSessionUpdate(expectedGeneration, minecraft, packetConnection, () -> {
             if (progress >= 0 && progress <= 10) {
                this.trackBlockBreaking(position, breakerId);
             }
@@ -269,7 +300,7 @@ public final class BlockBreakTracker implements ClientAccess {
       if (event.getPacket() instanceof ClientboundBlockUpdatePacket updatePacket
          && updatePacket.getBlockState().isAir()) {
          BlockPos removedPosition = updatePacket.getPos().immutable();
-         this.dispatchSessionUpdate(expectedGeneration, expectedLevel, () -> this.onBlockRemoved(removedPosition));
+         this.dispatchSessionUpdate(expectedGeneration, minecraft, packetConnection, () -> this.onBlockRemoved(removedPosition));
       }
 
       if (event.getPacket() instanceof ClientboundSectionBlocksUpdatePacket sectionPacket) {
@@ -281,7 +312,7 @@ public final class BlockBreakTracker implements ClientAccess {
          });
          if (!removedPositions.isEmpty()) {
             List<BlockPos> removedSnapshot = List.copyOf(removedPositions);
-            this.dispatchSessionUpdate(expectedGeneration, expectedLevel, () -> {
+            this.dispatchSessionUpdate(expectedGeneration, minecraft, packetConnection, () -> {
                for (BlockPos position : removedSnapshot) {
                   this.onBlockRemoved(position);
                }
