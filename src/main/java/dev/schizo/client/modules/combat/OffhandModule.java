@@ -27,6 +27,7 @@ import dev.schizo.client.utils.chat.ChatUtils;
 import dev.schizo.client.settings.SettingLabelCondition;
 import dev.schizo.client.utils.entity.PlayerStateUtils;
 import dev.schizo.client.utils.inventory.InventoryUtils;
+import dev.schizo.client.utils.inventory.InventoryClickBatch;
 import dev.schizo.client.utils.world.WorldUtils;
 import dev.schizo.client.managers.ModuleRegistry;
 import dev.schizo.client.modules.Module;
@@ -279,7 +280,8 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
       DataComponentType targetFoodComponent = DataComponents.FOOD;
       if (targetSlotStack.has(targetFoodComponent) && !this.tickAllowsSwap) return;
 
-      this.beginInventorySwap();
+      int selectedContainerSlot = chosenContainerSlot;
+      InventoryClickBatch.run(this::beginInventorySwap, () -> {
       if (!carriedStackBeforeSwap.isEmpty()) {
          if (!InventoryUtils.isInventoryFull()) {
             Item emptyItem = Items.AIR;
@@ -296,21 +298,21 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
          useDirectSwap = carriedStackForDirectSwap.isEmpty();
       }
       if (useDirectSwap) {
-         this.previousSwapSlot = chosenContainerSlot;
+         this.previousSwapSlot = selectedContainerSlot;
          MultiPlayerGameMode swapGameMode = ClientAccess.schizoMinecraft.gameMode;
          ClickType swapClick = ClickType.SWAP;
          LocalPlayer swapPlayer = ClientAccess.schizoMinecraft.player;
-         swapGameMode.handleInventoryMouseClick(containerId, chosenContainerSlot, 40, swapClick, swapPlayer);
+         swapGameMode.handleInventoryMouseClick(containerId, selectedContainerSlot, 40, swapClick, swapPlayer);
 
          this.swapDelayTimer.reset();
       } else {
          this.swapSlotToOffhand(chosenContainerSlot);
-         this.previousSwapSlot = chosenContainerSlot;
+         this.previousSwapSlot = selectedContainerSlot;
       }
       this.previousMenuClass = menuClass;
 
       RECENT_SWAP_TIMER.reset();
-      this.endInventorySwap();
+      }, this::endInventorySwap);
       KeyMapping useKey = ClientAccess.schizoMinecraft.options.keyUse;
       if (KeyUtils.isPhysicallyDown(useKey)) {
          DataComponentType swapFoodComponent = DataComponents.FOOD;
