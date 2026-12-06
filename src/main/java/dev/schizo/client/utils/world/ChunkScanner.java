@@ -11,8 +11,11 @@ package dev.schizo.client.utils.world;
 
 import dev.schizo.client.ClientAccess;
 import dev.schizo.client.events.ClientChunkCacheReplaceWithPacketDataEvent;
-import dev.schizo.client.events.PacketEvent;
+import dev.schizo.client.events.ConnectScreenConnectEvent;
 import dev.schizo.client.events.EventHandler;
+import dev.schizo.client.events.MinecraftDisconnectEvent;
+import dev.schizo.client.events.LocalPlayerTickEvent;
+import dev.schizo.client.events.PacketEvent;
 
 import java.util.Iterator;
 import java.util.concurrent.ExecutorService;
@@ -35,11 +38,15 @@ public class ChunkScanner implements ClientAccess {
    private final BiConsumer blockUpdateCallback;
    private volatile ExecutorService executor;
    private volatile boolean running;
+   private volatile long sessionGeneration;
+   private volatile ClientLevel observedLevel;
 
    public synchronized void start() {
       if (this.running) {
          return;
       }
+      this.sessionGeneration++;
+      this.observedLevel = ClientAccess.schizoMinecraft.level;
       this.running = true;
       if (this.workerCount > 0) {
          this.executor = createExecutor(this.workerCount);
@@ -48,20 +55,27 @@ public class ChunkScanner implements ClientAccess {
    }
 
    public void scanLoadedChunks() {
-      if (!this.running || this.chunkLoadCallback == null || this.isWorldUnavailable()) {
+      ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
+      long expectedGeneration = this.sessionGeneration;
+      if (!this.isCurrentSession(expectedGeneration, expectedLevel)
+         || this.chunkLoadCallback == null
+         || this.isWorldUnavailable()) {
          return;
       }
 
       Iterator chunks = WorldUtils.getLoadedChunks().iterator();
       while (chunks.hasNext()) {
+         if (!this.isCurrentSession(expectedGeneration, expectedLevel)) {
+            return;
+         }
          LevelChunk chunk = (LevelChunk)chunks.next();
-         this.dispatch(() -> {
-            this.chunkLoadCallback.accept(chunk.getPos(), chunk);
-         });
+         this.dispatch(() -> this.chunkLoadCallback.accept(chunk.getPos(), chunk),
+            expectedLevel, expectedGeneration);
       }
    }
 
    public synchronized void restartExecutor() {
+      this.sessionGeneration++;
       ExecutorService previous = this.executor;
       if (previous != null) {
          previous.shutdownNow();
@@ -95,84 +109,100 @@ public class ChunkScanner implements ClientAccess {
    private void onClientChunkCacheReplaceWithPacketDataEvent(
       ClientChunkCacheReplaceWithPacketDataEvent event
    ) {
-      if (this.chunkLoadCallback != null) {
-         this.dispatch(
-            () -> {
-               BiConsumer loadCallback = this.chunkLoadCallback;
-               LevelChunk chunkForPosition = event.getChunk();
-               ChunkPos chunkPosition = chunkForPosition.getPos();
-               loadCallback.accept(chunkPosition, event.getChunk());
-            }
-         );
+      if (this.chunkLoadCallback == null) {
+         return;
       }
+
+      ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
+      long expectedGeneration = this.sessionGeneration;
+      if (!this.isCurrentSession(expectedGeneration, expectedLevel)) {
+         return;
+      }
+
+      LevelChunk chunk = event.getChunk();
+      this.dispatch(() -> this.chunkLoadCallback.accept(chunk.getPos(), chunk),
+         expectedLevel, expectedGeneration);
    }
 
    @EventHandler
-   public void onPacketReceive(
-      PacketEvent.Receive event
-   ) {
-      net.minecraft.world.level.ChunkPos extractedChunkPosition;
-      if (ClientAccess.schizoMinecraft.level != null) {
-         if (this.blockUpdateCallback != null) {
-            if (event.getPacket() instanceof ClientboundBlockUpdatePacket blockPacket) {
-               BlockPos blockPosition = blockPacket.getPos().immutable();
-               BlockState blockState = blockPacket.getBlockState();
-               this.dispatchPacketCallback(() -> {
-                  BiConsumer updateCallback = this.blockUpdateCallback;
-                  updateCallback.accept(blockPosition, blockState);
-               });
-               return;
-            }
-         }
-
-         if (this.blockUpdateCallback != null) {
-            if (event.getPacket() instanceof ClientboundSectionBlocksUpdatePacket sectionPacket) {
-               this.dispatchPacketCallback(() -> sectionPacket.runUpdates((position, state) -> {
-                  BiConsumer updateCallback = this.blockUpdateCallback;
-                  updateCallback.accept(position.immutable(), state);
-               }));
-               return;
-            }
-         }
-
-         if (this.chunkUnloadCallback != null) {
-            if (event.getPacket() instanceof ClientboundForgetLevelChunkPacket forgetPacket) {
-
-               try {
-                  extractedChunkPosition = forgetPacket.pos();
-               } catch (Throwable extractionFailure) {
-                  throw new MatchException(extractionFailure.toString(), extractionFailure);
-               }
-
-               ChunkPos copiedChunkPosition = new ChunkPos(extractedChunkPosition.x, extractedChunkPosition.z);
-               ClientAccess.schizoMinecraft.executeIfPossible(() -> {
-                  if (!this.running || ClientAccess.schizoMinecraft.level == null) {
-                     return;
-                  }
-                  int chunkZ = copiedChunkPosition.z;
-                  int chunkX = copiedChunkPosition.x;
-                  ClientLevel level = ClientAccess.schizoMinecraft.level;
-                  LevelChunk chunk = level.getChunk(chunkX, chunkZ);
-                  this.dispatch(() -> this.chunkUnloadCallback.accept(copiedChunkPosition, chunk));
-               });
-            }
-         }
-      }
-   }
-
-   private void dispatchPacketCallback(Runnable action) {
-      if (!this.running) {
+   public void onPacketReceive(PacketEvent.Receive event) {
+      ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
+      long expectedGeneration = this.sessionGeneration;
+      if (!this.isCurrentSession(expectedGeneration, expectedLevel)) {
          return;
       }
-      if (this.workerCount == 0) {
-         ClientAccess.schizoMinecraft.executeIfPossible(() -> this.dispatch(action));
-      } else {
-         this.dispatch(action);
+
+      if (this.blockUpdateCallback != null
+         && event.getPacket() instanceof ClientboundBlockUpdatePacket blockPacket) {
+         BlockPos blockPosition = blockPacket.getPos().immutable();
+         BlockState blockState = blockPacket.getBlockState();
+         this.dispatchPacketCallback(
+            () -> this.blockUpdateCallback.accept(blockPosition, blockState),
+            expectedLevel,
+            expectedGeneration
+         );
+         return;
+      }
+
+      if (this.blockUpdateCallback != null
+         && event.getPacket() instanceof ClientboundSectionBlocksUpdatePacket sectionPacket) {
+         this.dispatchPacketCallback(() -> sectionPacket.runUpdates((position, state) -> {
+            if (this.isCurrentSession(expectedGeneration, expectedLevel)) {
+               this.blockUpdateCallback.accept(position.immutable(), state);
+            }
+         }), expectedLevel, expectedGeneration);
+         return;
+      }
+
+      if (this.chunkUnloadCallback != null
+         && event.getPacket() instanceof ClientboundForgetLevelChunkPacket forgetPacket) {
+         net.minecraft.world.level.ChunkPos extractedChunkPosition;
+         try {
+            extractedChunkPosition = forgetPacket.pos();
+         } catch (Throwable extractionFailure) {
+            throw new MatchException(extractionFailure.toString(), extractionFailure);
+         }
+
+         ChunkPos copiedChunkPosition = new ChunkPos(extractedChunkPosition.x, extractedChunkPosition.z);
+         ClientAccess.schizoMinecraft.executeIfPossible(() -> {
+            if (!this.isCurrentSession(expectedGeneration, expectedLevel)) {
+               return;
+            }
+
+            LevelChunk chunk = expectedLevel.getChunk(copiedChunkPosition.x, copiedChunkPosition.z);
+            this.dispatch(
+               () -> this.chunkUnloadCallback.accept(copiedChunkPosition, chunk),
+               expectedLevel,
+               expectedGeneration
+            );
+         });
       }
    }
 
-   private void dispatch(Runnable action) {
-      if (!this.running) {
+   private void dispatchPacketCallback(
+      Runnable action,
+      ClientLevel expectedLevel,
+      long expectedGeneration
+   ) {
+      if (!this.isCurrentSession(expectedGeneration, expectedLevel)) {
+         return;
+      }
+
+      if (this.workerCount == 0) {
+         ClientAccess.schizoMinecraft.executeIfPossible(
+            () -> this.dispatch(action, expectedLevel, expectedGeneration)
+         );
+      } else {
+         this.dispatch(action, expectedLevel, expectedGeneration);
+      }
+   }
+
+   private void dispatch(
+      Runnable action,
+      ClientLevel expectedLevel,
+      long expectedGeneration
+   ) {
+      if (!this.isCurrentSession(expectedGeneration, expectedLevel)) {
          return;
       }
       if (this.workerCount == 0) {
@@ -185,10 +215,41 @@ public class ChunkScanner implements ClientAccess {
          return;
       }
       try {
-         target.execute(action);
+         target.execute(() -> {
+            if (this.isCurrentSession(expectedGeneration, expectedLevel)) {
+               action.run();
+            }
+         });
       } catch (RejectedExecutionException ignoredDuringShutdown) {
          // A concurrent stop/restart owns cancellation of work that has not started yet.
       }
+   }
+
+   private boolean isCurrentSession(long expectedGeneration, ClientLevel expectedLevel) {
+      return matchesSessionContext(
+         this.running,
+         expectedGeneration,
+         this.sessionGeneration,
+         expectedLevel,
+         ClientAccess.schizoMinecraft.level
+      );
+   }
+
+   static boolean matchesSessionContext(
+      boolean running,
+      long expectedGeneration,
+      long currentGeneration,
+      Object expectedLevel,
+      Object currentLevel
+   ) {
+      return running
+         && expectedGeneration == currentGeneration
+         && expectedLevel != null
+         && expectedLevel == currentLevel;
+   }
+
+   long sessionGeneration() {
+      return this.sessionGeneration;
    }
 
    public synchronized void stop() {
@@ -196,9 +257,11 @@ public class ChunkScanner implements ClientAccess {
          return;
       }
       this.running = false;
+      this.sessionGeneration++;
       ClientAccess.eventBus.unsubscribe(this);
       ExecutorService previous = this.executor;
       this.executor = null;
+      this.observedLevel = null;
       if (previous != null) {
          previous.shutdownNow();
       }
@@ -206,6 +269,29 @@ public class ChunkScanner implements ClientAccess {
 
    private static ExecutorService createExecutor(int requestedWorkers) {
       return Executors.newFixedThreadPool(requestedWorkers);
+   }
+
+   @EventHandler(priority = -200)
+   private void onLocalPlayerTickEvent(LocalPlayerTickEvent event) {
+      ClientLevel currentLevel = ClientAccess.schizoMinecraft.level;
+      if (isLevelReplacement(this.observedLevel, currentLevel)) {
+         this.observedLevel = currentLevel;
+         this.restartExecutor();
+      }
+   }
+
+   static boolean isLevelReplacement(Object observedLevel, Object currentLevel) {
+      return observedLevel != currentLevel;
+   }
+
+   @EventHandler
+   private void onConnectScreenConnectEvent(ConnectScreenConnectEvent event) {
+      this.restartExecutor();
+   }
+
+   @EventHandler
+   private void onMinecraftDisconnectEvent(MinecraftDisconnectEvent event) {
+      this.restartExecutor();
    }
 
    public interface Listener {
