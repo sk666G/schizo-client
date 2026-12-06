@@ -89,10 +89,10 @@ public class ChunkScanner implements ClientAccess {
             ? createExecutor(this.workerCount)
             : null;
       }
+      this.awaitCallbacks();
       if (previous != null) {
          previous.shutdownNow();
       }
-      this.awaitCallbacks();
    }
 
    public ChunkScanner(int workerCount, BiConsumer chunkLoadCallback, BiConsumer chunkUnloadCallback, BiConsumer blockUpdateCallback) {
@@ -280,10 +280,10 @@ public class ChunkScanner implements ClientAccess {
          this.observedLevel = null;
       }
       ClientAccess.eventBus.unsubscribe(this);
+      this.awaitCallbacks();
       if (previous != null) {
          previous.shutdownNow();
       }
-      this.awaitCallbacks();
    }
 
    private void awaitCallbacks() {
