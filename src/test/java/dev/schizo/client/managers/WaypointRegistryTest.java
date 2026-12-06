@@ -210,4 +210,51 @@ class WaypointRegistryTest {
       }
    }
 
+
+   @Test
+   void bulkImportCollapsesCaseInsensitiveDuplicatesWithoutChangingFirstEntry() {
+      WaypointRegistry registry = new WaypointRegistry();
+      com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+      com.google.gson.JsonArray waypoints = new com.google.gson.JsonArray();
+      for (int index = 0; index < 1_000; index++) {
+         waypoints.add(dev.schizo.client.ClientAccess.gson.toJsonTree(new Waypoint(
+            "Base " + index, index, 64.0, index, "overworld", "example.org"
+         )));
+      }
+      for (int index = 0; index < 1_000; index++) {
+         waypoints.add(dev.schizo.client.ClientAccess.gson.toJsonTree(new Waypoint(
+            "bAsE " + index, index + 10_000, 70.0, index, "nether", "EXAMPLE.ORG"
+         )));
+      }
+      root.add("waypoints", waypoints);
+
+      registry.fromJson(root);
+
+      assertEquals(1_000, registry.getRegistry().size());
+      Waypoint first = ((java.util.List<Waypoint>)registry.getRegistry()).getFirst();
+      assertEquals("Base 0", first.getName());
+      assertEquals(0.0, first.getX(), 0.0);
+      assertEquals(64.0, first.getY(), 0.0);
+   }
+
+
+   @Test
+   void bulkImportUsesTheSameUnicodeCaseIdentityAsRegistration() {
+      WaypointRegistry registry = new WaypointRegistry();
+      com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+      com.google.gson.JsonArray waypoints = new com.google.gson.JsonArray();
+      waypoints.add(dev.schizo.client.ClientAccess.gson.toJsonTree(new Waypoint(
+         "I", 1.0, 64.0, 1.0, "overworld", "example.org"
+      )));
+      waypoints.add(dev.schizo.client.ClientAccess.gson.toJsonTree(new Waypoint(
+         "ı", 2.0, 64.0, 2.0, "nether", "example.org"
+      )));
+      root.add("waypoints", waypoints);
+
+      registry.fromJson(root);
+
+      assertEquals(1, registry.getRegistry().size());
+      assertEquals("I", ((java.util.List<Waypoint>)registry.getRegistry()).getFirst().getName());
+   }
+
 }
