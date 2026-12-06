@@ -21,6 +21,7 @@ import dev.schizo.client.events.SelectedSlotChangeEvent;
 import dev.schizo.client.modules.exploit.FastLatencyModule;
 import dev.schizo.client.modules.render.NoRenderModule;
 import java.util.Optional;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
@@ -115,6 +116,10 @@ public class ClientPacketListenerMixin {
       cancellable = true
    )
    private void onHandleSetHeldSlot(ClientboundSetHeldSlotPacket packet, CallbackInfo callback) {
+      Minecraft minecraft = ClientAccess.schizoMinecraft;
+      if (minecraft == null || minecraft.getConnection() != (ClientPacketListener)(Object)this) {
+         return;
+      }
       SelectedSlotChangeEvent.ClientPacketListenerHandleSetHeldSlotEvent slotEvent = new SelectedSlotChangeEvent.ClientPacketListenerHandleSetHeldSlotEvent(packet.slot());
       ClientAccess.eventBus
          .post(slotEvent);

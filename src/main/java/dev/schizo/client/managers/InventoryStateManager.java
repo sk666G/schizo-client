@@ -68,9 +68,9 @@ public final class InventoryStateManager implements ClientAccess {
    private volatile boolean containerOpen;
    private volatile boolean clickBatching;
    private volatile boolean clickBatchCompleted;
-   private boolean localEntityEventPending;
-   private int serverSelectedSlot = -1;
-   private boolean slotResyncArmed;
+   private volatile boolean localEntityEventPending;
+   private volatile int serverSelectedSlot = -1;
+   private volatile boolean slotResyncArmed;
 
    public void setClickBatching(boolean batching) {
       if (this.clickBatching != batching) {
@@ -129,6 +129,10 @@ public final class InventoryStateManager implements ClientAccess {
    private void onConnectionDoSendPacketEvent(
       PacketEvent.PostSend event
    ) {
+      if (!isCurrentConnection(event.getConnection(), ClientAccess.currentPlayConnection())) {
+         return;
+      }
+
       if (event.getPacket() instanceof ServerboundContainerClickPacket
          && (
             !this.clickBatching
@@ -146,9 +150,14 @@ public final class InventoryStateManager implements ClientAccess {
    private void onClientPacketListenerHandleSetHeldSlotEvent(
       SelectedSlotChangeEvent.ClientPacketListenerHandleSetHeldSlotEvent event
    ) {
-      this.serverSelectedSlot = event.getSlot();
-      int selectedSlot = ClientAccess.schizoMinecraft.player.getInventory().getSelectedSlot();
       Minecraft minecraft = ClientAccess.schizoMinecraft;
+      LocalPlayer player = minecraft == null ? null : minecraft.player;
+      if (player == null) {
+         return;
+      }
+
+      this.serverSelectedSlot = event.getSlot();
+      int selectedSlot = player.getInventory().getSelectedSlot();
       if (!minecraft.isLocalServer()) {
          Setting<Boolean> noServerSlotSetting = antiCheat.noServerSlotSetting;
          if (noServerSlotSetting.getValue()) {
@@ -181,15 +190,15 @@ public final class InventoryStateManager implements ClientAccess {
       }
    }
 
-   private boolean matchesOtherHeldStack(ItemStack stack, int menuSlot) {
-      ItemStack offhandStack = ClientAccess.schizoMinecraft.player.getOffhandItem();
+   private boolean matchesOtherHeldStack(LocalPlayer player, ItemStack stack, int menuSlot) {
+      ItemStack offhandStack = player.getOffhandItem();
       if (ItemStack.matches(offhandStack, stack)) {
          return true;
       }
 
       for (int hotbarSlot = 0; hotbarSlot < 9; hotbarSlot++) {
          if (menuSlot - (36) != hotbarSlot) {
-            ItemStack hotbarStack = ClientAccess.schizoMinecraft.player.getInventory().getItem(hotbarSlot);
+            ItemStack hotbarStack = player.getInventory().getItem(hotbarSlot);
             if (ItemStack.matches(hotbarStack, stack)) {
                return true;
             }
@@ -262,7 +271,8 @@ public final class InventoryStateManager implements ClientAccess {
    private void onConnectionSendPacketEvent(
       PacketEvent.Send event
    ) {
-      if (event.isCancelled()) {
+      if (event.isCancelled()
+         || !isCurrentConnection(event.getConnection(), ClientAccess.currentPlayConnection())) {
          return;
       }
 
@@ -362,11 +372,21 @@ public final class InventoryStateManager implements ClientAccess {
    private void onPacketReceive(
       PacketEvent.Receive event
    ) {
-      if (event.getPacket() instanceof ClientboundLoginPacket) {
-         this.slotResyncArmed = true;
+      boolean loginPacket = event.getPacket() instanceof ClientboundLoginPacket;
+      Object activeConnection = ClientAccess.currentPlayConnection();
+      if (!isCurrentConnectionOrInitialLogin(event.getConnection(), activeConnection, loginPacket)) {
+         return;
       }
 
-      if (event.getPacket() instanceof ClientboundContainerClosePacket closePacket) {
+      if (loginPacket) {
+         this.slotResyncArmed = true;
+         return;
+      }
+      if (activeConnection == null) {
+         return;
+      }
+
+      if (event.getPacket() instanceof ClientboundContainerClosePacket) {
          this.containerOpen = false;
       }
 
@@ -374,58 +394,45 @@ public final class InventoryStateManager implements ClientAccess {
          this.deferredSlotUpdates.clear();
       }
 
-      if (event.getPacket() instanceof ClientboundContainerSetSlotPacket slotPacket) {
-         if (RotationManager.isMovementSyncEnabled()) {
-            int slotWord = slotPacket.getSlot();
-            Inventory inventory = ClientAccess.schizoMinecraft.player.getInventory();
-            if (slotWord == (36) + inventory.getSelectedSlot()) {
-               return;
-            }
-
-            slotWord = slotPacket.getSlot();
-
-            if (slotWord < (36)) {
-               return;
-            }
-
-            slotWord = slotPacket.getSlot();
-
-            if (slotWord > (44)) {
-               return;
-            }
-
-            ItemStack capturedItem = slotPacket.getItem();
-            int itemSlot = slotPacket.getSlot();
-
-            if (!this.matchesOtherHeldStack(capturedItem, itemSlot)) {
-               Map<Integer, DeferredSlotUpdate> removeMap = this.deferredSlotUpdates;
-               int removeSlot = slotPacket.getSlot();
-               removeMap.remove(removeSlot);
-               return;
-            }
-
-            Map<Integer, DeferredSlotUpdate> deferredMap = this.deferredSlotUpdates;
-            int deferredSlot = slotPacket.getSlot();
-            deferredMap.put(
-               deferredSlot,
-               new InventoryStateManager.DeferredSlotUpdate(
-                  slotPacket,
-                  System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(500L),
-                  ClientAccess.schizoMinecraft.player,
-                  ClientAccess.schizoMinecraft.player.containerMenu.containerId
-               )
-            );
-
-            event.cancel();
+      if (event.getPacket() instanceof ClientboundContainerSetSlotPacket slotPacket
+         && RotationManager.isMovementSyncEnabled()) {
+         Minecraft minecraft = ClientAccess.schizoMinecraft;
+         LocalPlayer player = minecraft == null ? null : minecraft.player;
+         if (player == null) {
+            return;
          }
+
+         int slot = slotPacket.getSlot();
+         Inventory inventory = player.getInventory();
+         if (slot == 36 + inventory.getSelectedSlot() || slot < 36 || slot > 44) {
+            return;
+         }
+
+         ItemStack capturedItem = slotPacket.getItem();
+         if (!this.matchesOtherHeldStack(player, capturedItem, slot)) {
+            this.deferredSlotUpdates.remove(slot);
+            return;
+         }
+
+         this.deferredSlotUpdates.put(
+            slot,
+            new InventoryStateManager.DeferredSlotUpdate(
+               slotPacket,
+               System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(500L),
+               player,
+               player.containerMenu.containerId
+            )
+         );
+         event.cancel();
       }
 
-      if (event.getPacket() instanceof ClientboundEntityEventPacket entityPacket) {
-         if (entityPacket.getEventId() == 35) {
-            ClientLevel level = ClientAccess.schizoMinecraft.level;
-            if (entityPacket.getEntity(level) == ClientAccess.schizoMinecraft.player) {
-               this.localEntityEventPending = true;
-            }
+      if (event.getPacket() instanceof ClientboundEntityEventPacket entityPacket
+         && entityPacket.getEventId() == 35) {
+         Minecraft minecraft = ClientAccess.schizoMinecraft;
+         LocalPlayer player = minecraft == null ? null : minecraft.player;
+         ClientLevel level = minecraft == null ? null : minecraft.level;
+         if (player != null && level != null && entityPacket.getEntity(level) == player) {
+            this.localEntityEventPending = true;
          }
       }
    }
@@ -448,6 +455,17 @@ public final class InventoryStateManager implements ClientAccess {
       this.localEntityEventPending = false;
       this.serverSelectedSlot = -1;
       this.slotResyncArmed = false;
+   }
+
+   static boolean isCurrentConnection(Object eventConnection, Object activeConnection) {
+      return eventConnection != null && eventConnection == activeConnection;
+   }
+
+   static boolean isCurrentConnectionOrInitialLogin(
+      Object eventConnection, Object activeConnection, boolean loginPacket
+   ) {
+      return eventConnection != null
+         && (activeConnection == null ? loginPacket : eventConnection == activeConnection);
    }
 
    static boolean deadlineReached(long nowNanos, long deadlineNanos) {
