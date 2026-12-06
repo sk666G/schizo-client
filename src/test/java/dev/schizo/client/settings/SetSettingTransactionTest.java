@@ -78,7 +78,7 @@ class SetSettingTransactionTest {
       RegistrySetSetting<String> setting = new RegistrySetSetting<>(
          "Entries", null, "base"
       );
-      Set<Block> original = setting.getValue();
+      Set<String> original = setting.getValue();
       setting.setChangeCallback(() -> {
          throw new IllegalStateException("editor callback failure");
       });
@@ -99,7 +99,7 @@ class SetSettingTransactionTest {
       RegistrySetSetting<String> setting = new RegistrySetSetting<>(
          "Entries", null, "base"
       );
-      Set<Block> original = setting.getValue();
+      Set<String> original = setting.getValue();
       setting.setChangeCallback(() -> {
          throw new IllegalStateException("registry load callback failure");
       });
@@ -118,7 +118,7 @@ class SetSettingTransactionTest {
       RegistrySetSetting<String> setting = new RegistrySetSetting<>(
          "Entries", null, "base"
       );
-      Set<Block> original = setting.getValue();
+      Set<String> original = setting.getValue();
       IllegalArgumentException expected = new IllegalArgumentException("invalid edit");
 
       IllegalArgumentException actual = assertThrows(IllegalArgumentException.class, () ->
