@@ -28,6 +28,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
@@ -110,14 +112,26 @@ public final class TotemPopTracker implements ClientAccess {
       if (event.getPacket() instanceof ClientboundEntityEventPacket entityEventPacket
          && entityEventPacket.getEventId() == 35) {
          int entityId = ((ClientboundEntityEventPacketAccessor)entityEventPacket).getId();
+         Minecraft minecraft = ClientAccess.schizoMinecraft;
+         Connection packetConnection = event.getConnection();
+         if (minecraft == null || packetConnection == null) {
+            return;
+         }
+
          long expectedGeneration = this.sessionGeneration;
-         ClientAccess.schizoMinecraft.executeIfPossible(() -> {
-            if (this.sessionGeneration != expectedGeneration
-               || ClientAccess.schizoMinecraft.level == null) {
+         minecraft.executeIfPossible(() -> {
+            if (ClientAccess.schizoMinecraft != minecraft
+               || !TotemPopSessionPolicy.isCurrentSession(
+                  this.sessionGeneration,
+                  expectedGeneration,
+                  packetConnection,
+                  ClientAccess.currentPlayConnection()
+               )
+               || minecraft.level == null) {
                return;
             }
 
-            if (ClientAccess.schizoMinecraft.level.getEntity(entityId) instanceof Player player) {
+            if (minecraft.level.getEntity(entityId) instanceof Player player) {
                String playerName = player.getGameProfile().name();
                int count = this.popCounts.merge(playerName, 1, Integer::sum);
                EventBus eventBus = ClientAccess.eventBus;
