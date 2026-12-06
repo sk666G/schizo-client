@@ -278,8 +278,8 @@ public class ChunkScanner implements ClientAccess {
          previous = this.executor;
          this.executor = null;
          this.observedLevel = null;
+         ClientAccess.eventBus.unsubscribe(this);
       }
-      ClientAccess.eventBus.unsubscribe(this);
       this.awaitCallbacks();
       if (previous != null) {
          previous.shutdownNow();
