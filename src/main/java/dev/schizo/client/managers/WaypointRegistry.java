@@ -256,9 +256,10 @@ public final class WaypointRegistry extends AbstractRegistry<Waypoint> implement
 
       private static int caseInsensitiveHash(String value) {
          int hash = 0;
-         for (int index = 0; index < value.length(); index++) {
-            char character = value.charAt(index);
-            hash = 31 * hash + Character.toLowerCase(Character.toUpperCase(character));
+         for (int index = 0; index < value.length();) {
+            int codePoint = value.codePointAt(index);
+            index += Character.charCount(codePoint);
+            hash = 31 * hash + Character.toLowerCase(Character.toUpperCase(codePoint));
          }
          return hash;
       }
