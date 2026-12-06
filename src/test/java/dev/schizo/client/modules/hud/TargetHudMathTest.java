@@ -8,16 +8,16 @@ import org.junit.jupiter.api.Test;
 class TargetHudMathTest {
    @Test
    void healthFractionClampsToTheVisibleBarRange() {
-      assertEquals(0.0F, TargetHudMath.healthFraction(-1.0F, 20.0F));
-      assertEquals(0.5F, TargetHudMath.healthFraction(10.0F, 20.0F));
-      assertEquals(1.0F, TargetHudMath.healthFraction(30.0F, 20.0F));
+      assertEquals(0.0F, TargetHudMath.healthFraction(-1.0F, 20.0F), 1.0E-6F);
+      assertEquals(0.5F, TargetHudMath.healthFraction(10.0F, 20.0F), 1.0E-6F);
+      assertEquals(1.0F, TargetHudMath.healthFraction(30.0F, 20.0F), 1.0E-6F);
    }
 
    @Test
    void healthFractionRejectsInvalidInputs() {
-      assertEquals(0.0F, TargetHudMath.healthFraction(10.0F, 0.0F));
-      assertEquals(0.0F, TargetHudMath.healthFraction(10.0F, Float.NaN));
-      assertEquals(0.0F, TargetHudMath.healthFraction(Float.POSITIVE_INFINITY, 20.0F));
+      assertEquals(0.0F, TargetHudMath.healthFraction(10.0F, 0.0F), 1.0E-6F);
+      assertEquals(0.0F, TargetHudMath.healthFraction(10.0F, Float.NaN), 1.0E-6F);
+      assertEquals(0.0F, TargetHudMath.healthFraction(Float.POSITIVE_INFINITY, 20.0F), 1.0E-6F);
    }
 
    @Test
