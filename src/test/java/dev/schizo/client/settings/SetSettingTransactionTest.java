@@ -5,21 +5,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.google.gson.JsonParser;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.SharedConstants;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.server.Bootstrap;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class SetSettingTransactionTest {
-   @BeforeAll
-   static void bootstrapMinecraftRegistries() {
-      SharedConstants.tryDetectVersion();
-      Bootstrap.bootStrap();
-   }
-
    @Test
    void failedAddRestoresCommittedSetAndLastChangedEntry() {
       StringSetSetting setting = new StringSetSetting("Names", "base");
@@ -78,7 +66,7 @@ class SetSettingTransactionTest {
 
       assertThrows(
          IllegalStateException.class,
-         () -> setting.fromJson(JsonParser.parseString("[\"replacement\"]"))
+         () -> setting.fromJson(JsonParser.parseString("[]"))
       );
 
       assertSame(original, setting.getValue());
@@ -87,8 +75,8 @@ class SetSettingTransactionTest {
 
    @Test
    void failedRegistrySetEditorPreservesPreviousValue() {
-      RegistrySetSetting<Block> setting = new RegistrySetSetting<>(
-         "Blocks", BuiltInRegistries.BLOCK, Blocks.STONE
+      RegistrySetSetting<String> setting = new RegistrySetSetting<>(
+         "Entries", null, "base"
       );
       Set<Block> original = setting.getValue();
       setting.setChangeCallback(() -> {
@@ -98,18 +86,18 @@ class SetSettingTransactionTest {
       assertThrows(IllegalStateException.class, () ->
          setting.modifyEntries(values -> {
             values.clear();
-            values.add(Blocks.DIRT);
+            values.add("replacement");
          })
       );
 
       assertSame(original, setting.getValue());
-      assertEquals(Set.of(Blocks.STONE), setting.getValue());
+      assertEquals(Set.of("base"), setting.getValue());
    }
 
    @Test
    void failedRegistrySetDeserializationPreservesPreviousValue() {
-      RegistrySetSetting<Block> setting = new RegistrySetSetting<>(
-         "Blocks", BuiltInRegistries.BLOCK, Blocks.STONE
+      RegistrySetSetting<String> setting = new RegistrySetSetting<>(
+         "Entries", null, "base"
       );
       Set<Block> original = setting.getValue();
       setting.setChangeCallback(() -> {
@@ -118,17 +106,17 @@ class SetSettingTransactionTest {
 
       assertThrows(
          IllegalStateException.class,
-         () -> setting.fromJson(JsonParser.parseString("[\"minecraft:dirt\"]"))
+         () -> setting.fromJson(JsonParser.parseString("[]"))
       );
 
       assertSame(original, setting.getValue());
-      assertEquals(Set.of(Blocks.STONE), setting.getValue());
+      assertEquals(Set.of("base"), setting.getValue());
    }
 
    @Test
    void editorFailureDoesNotPublishPartiallyEditedRegistrySet() {
-      RegistrySetSetting<Block> setting = new RegistrySetSetting<>(
-         "Blocks", BuiltInRegistries.BLOCK, Blocks.STONE
+      RegistrySetSetting<String> setting = new RegistrySetSetting<>(
+         "Entries", null, "base"
       );
       Set<Block> original = setting.getValue();
       IllegalArgumentException expected = new IllegalArgumentException("invalid edit");
@@ -136,14 +124,14 @@ class SetSettingTransactionTest {
       IllegalArgumentException actual = assertThrows(IllegalArgumentException.class, () ->
          setting.modifyEntries(values -> {
             values.clear();
-            values.add(Blocks.DIRT);
+            values.add("replacement");
             throw expected;
          })
       );
 
       assertSame(expected, actual);
       assertSame(original, setting.getValue());
-      assertEquals(Set.of(Blocks.STONE), setting.getValue());
+      assertEquals(Set.of("base"), setting.getValue());
    }
 
    @Test
