@@ -21,6 +21,7 @@ import java.util.Iterator;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BooleanSupplier;
 import java.util.function.BiConsumer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -214,7 +215,7 @@ public class ChunkScanner implements ClientAccess {
          return;
       }
       if (this.workerCount == 0) {
-         action.run();
+         runCallbackIfCurrent(this, () -> this.isCurrentSession(expectedGeneration, expectedLevel), action);
          return;
       }
 
@@ -223,13 +224,32 @@ public class ChunkScanner implements ClientAccess {
          return;
       }
       try {
-         target.execute(() -> {
-            if (this.isCurrentSession(expectedGeneration, expectedLevel)) {
-               action.run();
-            }
-         });
+         target.execute(() ->
+            runCallbackIfCurrent(
+               this,
+               () -> this.isCurrentSession(expectedGeneration, expectedLevel),
+               action
+            )
+         );
       } catch (RejectedExecutionException ignoredDuringShutdown) {
          // A concurrent stop/restart owns cancellation of work that has not started yet.
+      }
+   }
+
+   /**
+    * Callback execution is serialized with start/stop/restart. A lifecycle transition
+    * therefore cannot return while a callback from the previous session is still
+    * executing, and callbacks queued before that transition are rejected on entry.
+    */
+   static void runCallbackIfCurrent(
+      Object lifecycleLock,
+      BooleanSupplier sessionIsCurrent,
+      Runnable action
+   ) {
+      synchronized (lifecycleLock) {
+         if (sessionIsCurrent.getAsBoolean()) {
+            action.run();
+         }
       }
    }
 
