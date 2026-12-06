@@ -28,11 +28,15 @@ import dev.schizo.client.settings.BooleanSetting;
 import dev.schizo.client.settings.NumberSetting;
 import dev.schizo.client.settings.Setting;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -47,6 +51,12 @@ public class AutoToolModule extends Module {
    private int swapBackSlot = -1;
    private boolean swapBackPending;
    private boolean inventorySwapActive;
+   private int inventorySwapHotbarSlot = -1;
+   private LocalPlayer inventorySwapPlayer;
+   private AbstractContainerMenu inventorySwapMenu;
+   private Connection inventorySwapConnection;
+   private ItemStack inventorySwapToolStack;
+   private ItemStack inventorySwapReplacedStack;
 
    public boolean isBlockDamageOverrideActive() {
       if (!this.isToggled()) {
@@ -66,7 +76,7 @@ public class AutoToolModule extends Module {
       try {
          if (!this.isWorldUnavailable() && this.swapBackPending && this.swapBackSetting.getValue()) {
             if (this.inventorySwapActive) {
-               InventoryUtils.swapIntoSelectedSlot(this.swapBackSlot);
+               this.restoreInventorySwap();
             } else {
                InventoryUtils.selectHotbarSlot(this.swapBackSlot);
             }
@@ -82,6 +92,55 @@ public class AutoToolModule extends Module {
       this.swapBackSlot = -1;
       this.swapBackPending = false;
       this.inventorySwapActive = false;
+      this.clearInventorySwapOwnership();
+   }
+
+   private void clearInventorySwapOwnership() {
+      this.inventorySwapHotbarSlot = -1;
+      this.inventorySwapPlayer = null;
+      this.inventorySwapMenu = null;
+      this.inventorySwapConnection = null;
+      this.inventorySwapToolStack = null;
+      this.inventorySwapReplacedStack = null;
+   }
+
+   private boolean restoreInventorySwap() {
+      Minecraft minecraft = ClientAccess.schizoMinecraft;
+      LocalPlayer player = minecraft == null ? null : minecraft.player;
+      ItemStack activeToolStack = player != null && this.inventorySwapHotbarSlot >= 0
+         && this.inventorySwapHotbarSlot < 9
+         ? player.getInventory().getItem(this.inventorySwapHotbarSlot)
+         : null;
+      ItemStack activeReplacedStack = player != null && this.swapBackSlot >= 0
+         && this.swapBackSlot < 36
+         ? player.getInventory().getItem(this.swapBackSlot)
+         : null;
+      Connection activeConnection = minecraft == null ? null : ClientAccess.currentPlayConnection();
+      boolean worldAvailable = minecraft != null && !this.isWorldUnavailable();
+
+      if (!AutoToolSwapRestorePolicy.canRestoreInventorySwap(
+         worldAvailable,
+         this.inventorySwapPlayer,
+         player,
+         this.inventorySwapMenu,
+         player == null ? null : player.containerMenu,
+         this.inventorySwapConnection,
+         activeConnection,
+         this.inventorySwapToolStack,
+         activeToolStack,
+         this.inventorySwapReplacedStack,
+         activeReplacedStack,
+         this.swapBackSlot,
+         this.inventorySwapHotbarSlot
+      )) {
+         return false;
+      }
+
+      InventoryUtils.swapWithHotbarSlot(
+         InventoryUtils.toMenuSlot(this.swapBackSlot),
+         this.inventorySwapHotbarSlot
+      );
+      return true;
    }
 
    @EventHandler
@@ -154,8 +213,16 @@ public class AutoToolModule extends Module {
          int bestToolSlot = InventoryUtils.findBestToolSlot(breakingPos, hotbarOnly);
          if (this.inventorySetting.getValue()) {
             if (bestToolSlot > (9) && !this.inventorySwapActive) {
+               LocalPlayer player = ClientAccess.schizoMinecraft.player;
+               int selectedHotbarSlot = InventoryUtils.getSelectedSlot();
                this.swapBackSlot = bestToolSlot;
                InventoryUtils.swapIntoSelectedSlot(bestToolSlot);
+               this.inventorySwapHotbarSlot = selectedHotbarSlot;
+               this.inventorySwapPlayer = player;
+               this.inventorySwapMenu = player.containerMenu;
+               this.inventorySwapConnection = ClientAccess.currentPlayConnection();
+               this.inventorySwapToolStack = player.getInventory().getItem(selectedHotbarSlot);
+               this.inventorySwapReplacedStack = player.getInventory().getItem(bestToolSlot);
                this.inventorySwapActive = true;
                return;
             }
@@ -172,15 +239,16 @@ public class AutoToolModule extends Module {
       if (!swapBack) {
          this.swapBackPending = false;
          this.inventorySwapActive = false;
+         this.clearInventorySwapOwnership();
          this.swapBackSlot = InventoryUtils.getSelectedSlot();
          return;
       }
       if (this.swapBackPending) {
          this.swapBackPending = false;
          if (this.inventorySwapActive) {
-            int restoreSlot = this.swapBackSlot;
-            InventoryUtils.swapIntoSelectedSlot(restoreSlot);
+            this.restoreInventorySwap();
             this.inventorySwapActive = false;
+            this.clearInventorySwapOwnership();
             return;
          }
 
