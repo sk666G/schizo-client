@@ -46,7 +46,9 @@ public class ChunkScanner implements ClientAccess {
          return;
       }
       this.sessionGeneration++;
-      this.observedLevel = ClientAccess.schizoMinecraft.level;
+      this.observedLevel = ClientAccess.schizoMinecraft == null
+         ? null
+         : ClientAccess.schizoMinecraft.level;
       this.running = true;
       if (this.workerCount > 0) {
          this.executor = createExecutor(this.workerCount);
@@ -55,11 +57,13 @@ public class ChunkScanner implements ClientAccess {
    }
 
    public void scanLoadedChunks() {
+      if (!this.running || this.chunkLoadCallback == null || this.isWorldUnavailable()) {
+         return;
+      }
+
       ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
       long expectedGeneration = this.sessionGeneration;
-      if (!this.isCurrentSession(expectedGeneration, expectedLevel)
-         || this.chunkLoadCallback == null
-         || this.isWorldUnavailable()) {
+      if (!this.isCurrentSession(expectedGeneration, expectedLevel)) {
          return;
       }
 
@@ -231,7 +235,7 @@ public class ChunkScanner implements ClientAccess {
          expectedGeneration,
          this.sessionGeneration,
          expectedLevel,
-         ClientAccess.schizoMinecraft.level
+         ClientAccess.schizoMinecraft == null ? null : ClientAccess.schizoMinecraft.level
       );
    }
 
