@@ -92,9 +92,11 @@ public final class TargetHudModule extends HudWidgetModule {
          this.visibilityAnimation.setTarget(0.0F, 140L);
       }
 
-      if (this.isInHudEditor() || this.visibilityAnimation.getValue() > 0.01F) {
+      float opacity = this.visibilityAnimation.getValue();
+      if (this.isInHudEditor() || opacity > 0.01F) {
          return this.dimensions(WIDTH, HEIGHT);
       }
+      this.lastTarget = null;
       return this.dimensions(0.0F, 0.0F);
    }
 
