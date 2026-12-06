@@ -40,9 +40,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.UnaryOperator;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -75,7 +77,7 @@ public class VisualRangeModule extends Module {
    private final Setting<Boolean> onlyEnemiesSetting;
    private final Setting<NamedIdentifier> soundSetting;
    private final Setting<Float> volumeSetting;
-   private long notificationGeneration;
+   private volatile long notificationGeneration;
 
    private void playAlertSound() {
       Setting<Boolean> playSoundOption = this.playSoundSetting;
@@ -308,28 +310,28 @@ public class VisualRangeModule extends Module {
 
    @EventHandler
    private void onPacketReceive(PacketEvent.Receive event) {
-      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+      if (event.isCancelled()
+         || !(event.getPacket() instanceof ClientboundAddEntityPacket packet)
+         || packet.getType() != EntityType.ENDER_PEARL) {
          return;
       }
 
-      if (!(event.getPacket() instanceof ClientboundAddEntityPacket packet)
-         || packet.getType() != EntityType.ENDER_PEARL) {
+      Minecraft minecraft = ClientAccess.schizoMinecraft;
+      Connection packetConnection = event.getConnection();
+      if (minecraft == null || packetConnection == null) {
          return;
       }
 
       Vec3 position = new Vec3(packet.getX(), packet.getY(), packet.getZ());
       long expectedGeneration = this.notificationGeneration;
-      ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
-      LocalPlayer expectedPlayer = ClientAccess.schizoMinecraft.player;
-      ClientAccess.schizoMinecraft.executeIfPossible(() -> {
-         if (!ownsNotificationContext(
+      minecraft.executeIfPossible(() -> {
+         if (ClientAccess.schizoMinecraft != minecraft
+            || !ownsPacketNotificationContext(
                this.isToggled(),
                expectedGeneration,
                this.notificationGeneration,
-               expectedLevel,
-               ClientAccess.schizoMinecraft.level,
-               expectedPlayer,
-               ClientAccess.schizoMinecraft.player
+               packetConnection,
+               ClientAccess.currentPlayConnection()
             )
             || !this.enderPearlsSetting.getValue()) {
             return;
@@ -341,6 +343,19 @@ public class VisualRangeModule extends Module {
          ChatUtils.printChat(notification, signature, ChatUtils.MessagePriority.MID);
          this.playAlertSound();
       });
+   }
+
+   static boolean ownsPacketNotificationContext(
+      boolean enabled,
+      long expectedGeneration,
+      long currentGeneration,
+      Object packetConnection,
+      Object activeConnection
+   ) {
+      return enabled
+         && expectedGeneration == currentGeneration
+         && packetConnection != null
+         && packetConnection == activeConnection;
    }
 
    static boolean ownsNotificationContext(
