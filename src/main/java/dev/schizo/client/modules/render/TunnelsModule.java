@@ -32,9 +32,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -56,7 +58,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.NotNull;
 
 public class TunnelsModule extends Module {
    private final Setting<Boolean> verticalsSetting;
@@ -393,26 +394,201 @@ public class TunnelsModule extends Module {
       }
    }
 
-   @NotNull
-   private static Set<Tunnel> collectMergedTunnels(List<Tunnel> tunnels) {
+   static Set<Tunnel> collectMergedTunnels(List<Tunnel> tunnels) {
       HashSet<Tunnel> merged = new HashSet<>();
+      TunnelMergeIndex index = new TunnelMergeIndex(tunnels);
 
-      for (int index = 0; index < tunnels.size(); index++) {
-         TunnelsModule.Tunnel tunnel = tunnels.get(index);
-         if (!merged.contains(tunnel)) {
-            for (int candidateIndex = index + 1; candidateIndex < tunnels.size(); candidateIndex++) {
-               TunnelsModule.Tunnel candidate = tunnels.get(candidateIndex);
-               if (!merged.contains(candidate)) {
-                  if (tunnel.canMergeWith(candidate)) {
-                     tunnel.merge(candidate);
-                     merged.add(candidate);
-                  }
-               }
+      for (int tunnelIndex = 0; tunnelIndex < tunnels.size(); tunnelIndex++) {
+         Tunnel tunnel = tunnels.get(tunnelIndex);
+         if (merged.contains(tunnel)) {
+            continue;
+         }
+
+         int nextCandidateIndex = tunnelIndex + 1;
+         int candidateIndex;
+         while ((candidateIndex = index.firstMergeCandidate(tunnel, nextCandidateIndex)) >= 0) {
+            Tunnel candidate = tunnels.get(candidateIndex);
+            if (tunnel.canMergeWith(candidate)) {
+               index.remove(candidateIndex, candidate);
+               index.remove(tunnelIndex, tunnel);
+               tunnel.merge(candidate);
+               index.add(tunnelIndex, tunnel);
+               merged.add(candidate);
             }
+            nextCandidateIndex = candidateIndex + 1;
          }
       }
 
       return merged;
+   }
+
+   static void mergeAllTunnels(List<Tunnel> tunnels) {
+      tunnels.removeAll(collectMergedTunnels(tunnels));
+   }
+
+   static boolean mergePendingIntoSnapshot(List<Tunnel> snapshot, Queue<Tunnel> pendingTunnels) {
+      TunnelMergeIndex index = new TunnelMergeIndex(snapshot);
+      boolean changed = false;
+      Tunnel pending;
+
+      while ((pending = pendingTunnels.poll()) != null) {
+         changed = true;
+         boolean mergedPending = false;
+         int nextCandidateIndex = 0;
+         int candidateIndex;
+         while ((candidateIndex = index.firstMergeCandidate(pending, nextCandidateIndex)) >= 0) {
+            Tunnel existing = snapshot.get(candidateIndex);
+            if (existing.canMergeWith(pending)) {
+               index.remove(candidateIndex, existing);
+               existing.merge(pending);
+               index.add(candidateIndex, existing);
+               mergedPending = true;
+               break;
+            }
+            nextCandidateIndex = candidateIndex + 1;
+         }
+
+         if (!mergedPending) {
+            snapshot.add(pending);
+            index.add(snapshot.size() - 1, pending);
+         }
+      }
+
+      return changed;
+   }
+
+   private record MergeIndexKey(
+      boolean vertical,
+      int axis,
+      int crossMinA,
+      int crossMaxA,
+      int crossMinB,
+      int crossMaxB,
+      int boundary,
+      boolean minimumBoundary
+   ) {
+   }
+
+   private static final class TunnelMergeIndex {
+      private static final int NO_MATCH = Integer.MAX_VALUE;
+      private final Map<MergeIndexKey, ArrayList<Integer>> indices = new HashMap<>();
+
+      private TunnelMergeIndex(List<Tunnel> tunnels) {
+         for (int index = 0; index < tunnels.size(); index++) {
+            this.add(index, tunnels.get(index));
+         }
+      }
+
+      private void addKey(MergeIndexKey key, int index) {
+         ArrayList<Integer> values = this.indices.computeIfAbsent(key, ignored -> new ArrayList<>());
+         int position = Collections.binarySearch(values, index);
+         if (position < 0) {
+            values.add(-position - 1, index);
+         }
+      }
+
+      private void removeKey(MergeIndexKey key, int index) {
+         ArrayList<Integer> values = this.indices.get(key);
+         if (values == null) {
+            return;
+         }
+
+         int position = Collections.binarySearch(values, index);
+         if (position >= 0) {
+            values.remove(position);
+         }
+         if (values.isEmpty()) {
+            this.indices.remove(key);
+         }
+      }
+
+      private int firstIndex(MergeIndexKey key, int minimumIndex) {
+         ArrayList<Integer> values = this.indices.get(key);
+         if (values == null) {
+            return NO_MATCH;
+         }
+
+         int position = Collections.binarySearch(values, minimumIndex);
+         if (position < 0) {
+            position = -position - 1;
+         }
+         return position < values.size() ? values.get(position) : NO_MATCH;
+      }
+
+      private void add(int index, Tunnel tunnel) {
+         if (tunnel.vertical) {
+            this.addKey(new MergeIndexKey(
+               true, 1, tunnel.minX, tunnel.maxX, tunnel.minZ, tunnel.maxZ, tunnel.minY, true
+            ), index);
+            this.addKey(new MergeIndexKey(
+               true, 1, tunnel.minX, tunnel.maxX, tunnel.minZ, tunnel.maxZ, tunnel.maxY, false
+            ), index);
+         } else {
+            this.addKey(new MergeIndexKey(
+               false, 0, tunnel.minY, tunnel.maxY, tunnel.minZ, tunnel.maxZ, tunnel.minX, true
+            ), index);
+            this.addKey(new MergeIndexKey(
+               false, 0, tunnel.minY, tunnel.maxY, tunnel.minZ, tunnel.maxZ, tunnel.maxX, false
+            ), index);
+            this.addKey(new MergeIndexKey(
+               false, 2, tunnel.minY, tunnel.maxY, tunnel.minX, tunnel.maxX, tunnel.minZ, true
+            ), index);
+            this.addKey(new MergeIndexKey(
+               false, 2, tunnel.minY, tunnel.maxY, tunnel.minX, tunnel.maxX, tunnel.maxZ, false
+            ), index);
+         }
+      }
+
+      private void remove(int index, Tunnel tunnel) {
+         if (tunnel.vertical) {
+            this.removeKey(new MergeIndexKey(
+               true, 1, tunnel.minX, tunnel.maxX, tunnel.minZ, tunnel.maxZ, tunnel.minY, true
+            ), index);
+            this.removeKey(new MergeIndexKey(
+               true, 1, tunnel.minX, tunnel.maxX, tunnel.minZ, tunnel.maxZ, tunnel.maxY, false
+            ), index);
+         } else {
+            this.removeKey(new MergeIndexKey(
+               false, 0, tunnel.minY, tunnel.maxY, tunnel.minZ, tunnel.maxZ, tunnel.minX, true
+            ), index);
+            this.removeKey(new MergeIndexKey(
+               false, 0, tunnel.minY, tunnel.maxY, tunnel.minZ, tunnel.maxZ, tunnel.maxX, false
+            ), index);
+            this.removeKey(new MergeIndexKey(
+               false, 2, tunnel.minY, tunnel.maxY, tunnel.minX, tunnel.maxX, tunnel.minZ, true
+            ), index);
+            this.removeKey(new MergeIndexKey(
+               false, 2, tunnel.minY, tunnel.maxY, tunnel.minX, tunnel.maxX, tunnel.maxZ, false
+            ), index);
+         }
+      }
+
+      private int firstMergeCandidate(Tunnel tunnel, int minimumIndex) {
+         int candidate = NO_MATCH;
+         if (tunnel.vertical) {
+            candidate = Math.min(candidate, this.firstIndex(new MergeIndexKey(
+               true, 1, tunnel.minX, tunnel.maxX, tunnel.minZ, tunnel.maxZ, tunnel.minY, false
+            ), minimumIndex));
+            candidate = Math.min(candidate, this.firstIndex(new MergeIndexKey(
+               true, 1, tunnel.minX, tunnel.maxX, tunnel.minZ, tunnel.maxZ, tunnel.maxY, true
+            ), minimumIndex));
+         } else {
+            candidate = Math.min(candidate, this.firstIndex(new MergeIndexKey(
+               false, 0, tunnel.minY, tunnel.maxY, tunnel.minZ, tunnel.maxZ, tunnel.minX, false
+            ), minimumIndex));
+            candidate = Math.min(candidate, this.firstIndex(new MergeIndexKey(
+               false, 0, tunnel.minY, tunnel.maxY, tunnel.minZ, tunnel.maxZ, tunnel.maxX, true
+            ), minimumIndex));
+            candidate = Math.min(candidate, this.firstIndex(new MergeIndexKey(
+               false, 2, tunnel.minY, tunnel.maxY, tunnel.minX, tunnel.maxX, tunnel.minZ, false
+            ), minimumIndex));
+            candidate = Math.min(candidate, this.firstIndex(new MergeIndexKey(
+               false, 2, tunnel.minY, tunnel.maxY, tunnel.minX, tunnel.maxX, tunnel.maxZ, true
+            ), minimumIndex));
+         }
+
+         return candidate == NO_MATCH ? -1 : candidate;
+      }
    }
 
    private void mergePendingTunnels(
@@ -424,33 +600,9 @@ public class TunnelsModule extends Module {
       long expectedGeneration
    ) {
       try {
-         boolean changed = false;
-
-         TunnelsModule.Tunnel pending;
-         while ((pending = pendingSnapshot.poll()) != null) {
-            boolean mergedPending = false;
-            Iterator<Tunnel> iterator = snapshot.iterator();
-
-            while (iterator.hasNext()) {
-               TunnelsModule.Tunnel existing = iterator.next();
-               if (existing.canMergeWith(pending)) {
-                  existing.merge(pending);
-                  mergedPending = true;
-                  changed = true;
-                  break;
-               }
-            }
-
-            if (!mergedPending) {
-               snapshot.add(pending);
-               changed = true;
-            }
-         }
-
+         boolean changed = mergePendingIntoSnapshot(snapshot, pendingSnapshot);
          if (changed) {
-
-            Set<Tunnel> merged = collectMergedTunnels(snapshot);
-            snapshot.removeAll(merged);
+            mergeAllTunnels(snapshot);
          }
 
          snapshot.removeIf((Predicate<TunnelsModule.Tunnel>)tunnel -> {
@@ -503,7 +655,7 @@ public class TunnelsModule extends Module {
       );
    }
 
-   private static class Tunnel {
+   static final class Tunnel {
       public int minX;
       public int minY;
       public int minZ;
