@@ -96,14 +96,11 @@ public final class RegistrySetSetting<E> extends SetSetting<E> {
          }
       }
 
-      Set<E> values = this.getValue();
-      values.clear();
-      values.addAll(loaded);
+      this.setValue(loaded);
    }
 
    public void modifyEntries(Consumer<Set<E>> editor) {
-      editor.accept(this.getValue());
-      this.runChangeCallback();
+      this.mutateEntries(editor);
    }
 
    @Override

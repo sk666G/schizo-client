@@ -11,6 +11,7 @@ package dev.schizo.client.settings;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
@@ -56,8 +57,7 @@ public final class StringSetSetting extends SetSetting<String> {
    @Override
    public void fromJson(JsonElement json) {
       if (json.isJsonArray()) {
-         Set<String> values = this.getValue();
-         values.clear();
+         Set<String> values = new ObjectOpenHashSet<>();
          JsonArray array = json.getAsJsonArray();
          Iterator entries = array.iterator();
          while (entries.hasNext()) {
@@ -65,6 +65,7 @@ public final class StringSetSetting extends SetSetting<String> {
             String text = entry.getAsString();
             values.add(text);
          }
+         this.setValue(values);
       }
    }
 
