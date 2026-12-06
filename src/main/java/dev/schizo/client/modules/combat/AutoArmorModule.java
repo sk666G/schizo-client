@@ -153,6 +153,12 @@ public class AutoArmorModule extends Module {
       return this.jumpToggleActive;
    }
 
+   static boolean shouldTrackAdultPiglinDistance(
+      boolean goldHelmetSelected, boolean goldenBootsEnabled, boolean rangeAtMaximum
+   ) {
+      return (goldHelmetSelected || goldenBootsEnabled) && !rangeAtMaximum;
+   }
+
    private void updateNearestAdultPiglinDistance() {
       Vec3 eyePosition = ClientAccess.schizoMinecraft.player.getEyePosition();
 
@@ -267,7 +273,13 @@ public class AutoArmorModule extends Module {
          this.skipNextArmorUpdate = false;
          return;
       }
-      this.updateNearestAdultPiglinDistance();
+      if (shouldTrackAdultPiglinDistance(
+         this.helmetSetting.getValue().isGold(),
+         isGoldenBootsEnabled(this),
+         this.piglinRangeSetting.isAtMaximum()
+      )) {
+         this.updateNearestAdultPiglinDistance();
+      }
       this.updateArmorSafetyState();
       Screen currentScreen = ClientAccess.schizoMinecraft.screen;
 
