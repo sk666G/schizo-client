@@ -306,7 +306,7 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
 
          this.swapDelayTimer.reset();
       } else {
-         this.swapSlotToOffhand(chosenContainerSlot);
+         this.swapSlotToOffhand(selectedContainerSlot);
          this.previousSwapSlot = selectedContainerSlot;
       }
       this.previousMenuClass = menuClass;
