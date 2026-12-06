@@ -514,9 +514,13 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
       this.deathReportSent = true;
    }
    void endInventorySwap() {
-      ClientContext.inventoryStateManager.setClickBatching(false);
-      if (!(ClientAccess.schizoMinecraft.screen instanceof AbstractContainerScreen)) {
-         ClientContext.inventoryStateManager.close();
+      try {
+         ClientContext.inventoryStateManager.setClickBatching(false);
+      } finally {
+         if (ClientAccess.schizoMinecraft != null
+            && !(ClientAccess.schizoMinecraft.screen instanceof AbstractContainerScreen)) {
+            ClientContext.inventoryStateManager.close();
+         }
       }
    }
    void beginInventorySwap() {
