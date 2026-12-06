@@ -233,8 +233,8 @@ class WaypointRegistryTest {
       assertEquals(1_000, registry.getRegistry().size());
       Waypoint first = ((java.util.List<Waypoint>)registry.getRegistry()).getFirst();
       assertEquals("Base 0", first.getName());
-      assertEquals(0.0, first.getX());
-      assertEquals(64.0, first.getY());
+      assertEquals(0.0, first.getX(), 0.0);
+      assertEquals(64.0, first.getY(), 0.0);
    }
 
 }
