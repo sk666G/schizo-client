@@ -16,6 +16,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public abstract class SetSetting<E> extends Setting<Set<E>> {
@@ -52,20 +53,14 @@ public abstract class SetSetting<E> extends Setting<Set<E>> {
 
    @Override
    public void reset() {
-      Set<E> values = this.getValue();
-      values.clear();
-      Collection<E> defaults = this.getDefaultValue();
-      values.addAll(defaults);
+      this.setValue(new ObjectOpenHashSet<>(this.getDefaultValue()));
    }
 
    public abstract E parseEntry(String text);
 
    public void removeEntry(E entry) {
       if (entry != null) {
-         Set<E> values = this.getValue();
-         values.remove(entry);
-         this.lastChangedEntry = entry;
-         this.runChangeCallback();
+         this.mutateEntry(entry, false);
       }
    }
 
@@ -122,10 +117,30 @@ public abstract class SetSetting<E> extends Setting<Set<E>> {
 
    public void addEntry(E entry) {
       if (entry != null) {
-         Set<E> values = this.getValue();
-         values.add(entry);
+         this.mutateEntry(entry, true);
+      }
+   }
+
+   protected final void mutateEntries(Consumer<Set<E>> mutation) {
+      Set<E> updated = new ObjectOpenHashSet<>(this.getValue());
+      mutation.accept(updated);
+      this.setValue(updated);
+   }
+
+   private void mutateEntry(E entry, boolean add) {
+      E previousChangedEntry = this.lastChangedEntry;
+      try {
+         Set<E> updated = new ObjectOpenHashSet<>(this.getValue());
+         if (add) {
+            updated.add(entry);
+         } else {
+            updated.remove(entry);
+         }
          this.lastChangedEntry = entry;
-         this.runChangeCallback();
+         this.setValue(updated);
+      } catch (RuntimeException | Error failure) {
+         this.lastChangedEntry = previousChangedEntry;
+         throw failure;
       }
    }
 

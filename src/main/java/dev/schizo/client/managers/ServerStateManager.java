@@ -192,9 +192,11 @@ public final class ServerStateManager implements ClientAccess {
    }
 
    @EventHandler(priority = 200)
-   private void onConnectionSendPacketEvent(
-      PacketEvent.Send event
-   ) {
+   private void onConnectionSendPacketEvent(PacketEvent.Send event) {
+      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+         return;
+      }
+
       Input extractedInput;
       if (event.getPacket() instanceof ServerboundPlayerCommandPacket commandPacket) {
          if (commandPacket.getAction() == Action.START_SPRINTING) {
@@ -295,9 +297,11 @@ public final class ServerStateManager implements ClientAccess {
    }
 
    @EventHandler
-   private void onPacketReceive(
-      PacketEvent.Receive event
-   ) {
+   private void onPacketReceive(PacketEvent.Receive event) {
+      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+         return;
+      }
+
       Packet receivedPacket = event.getPacket();
       this.recordReceivedPacket(receivedPacket);
       if (event.getPacket() instanceof ClientboundPlayerPositionPacket positionPacket) {
@@ -333,7 +337,7 @@ public final class ServerStateManager implements ClientAccess {
       if (event.getPacket() instanceof ClientboundBundlePacket bundlePacket) {
          for (Packet<?> subpacket : bundlePacket.subPackets()) {
             EventBus eventBus = ClientAccess.eventBus;
-            PacketEvent.Receive subpacketEvent = new PacketEvent.Receive(subpacket);
+            PacketEvent.Receive subpacketEvent = new PacketEvent.Receive(subpacket, event.getConnection());
             eventBus.post(subpacketEvent);
          }
       }

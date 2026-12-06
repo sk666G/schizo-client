@@ -307,9 +307,11 @@ public class VisualRangeModule extends Module {
    }
 
    @EventHandler
-   private void onPacketReceive(
-      PacketEvent.Receive event
-   ) {
+   private void onPacketReceive(PacketEvent.Receive event) {
+      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+         return;
+      }
+
       if (!(event.getPacket() instanceof ClientboundAddEntityPacket packet)
          || packet.getType() != EntityType.ENDER_PEARL) {
          return;

@@ -236,6 +236,10 @@ public final class MapDataCache implements ClientAccess {
 
    @EventHandler
    private void onPacketReceive(PacketEvent.Receive event) {
+      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+         return;
+      }
+
       if (event.getPacket() instanceof ClientboundMapItemDataPacket) {
          TaskScheduler scheduler = ClientContext.taskScheduler;
          Object owner = this.session;

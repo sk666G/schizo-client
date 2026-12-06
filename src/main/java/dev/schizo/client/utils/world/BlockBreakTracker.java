@@ -247,9 +247,11 @@ public final class BlockBreakTracker implements ClientAccess {
    }
 
    @EventHandler
-   private void onPacketReceive(
-      PacketEvent.Receive event
-   ) {
+   private void onPacketReceive(PacketEvent.Receive event) {
+      if (!event.isFrom(ClientAccess.currentPlayConnection())) {
+         return;
+      }
+
       long expectedGeneration = this.sessionGeneration;
       ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
       if (expectedLevel == null) return;

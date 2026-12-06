@@ -78,7 +78,7 @@ public class ConnectionMixin {
    ) {
       if (this.channel.isOpen() && packet != null) {
          try {
-            PacketEvent.Receive event = new PacketEvent.Receive(packet);
+            PacketEvent.Receive event = new PacketEvent.Receive(packet, (Connection)(Object)this);
             ClientAccess.eventBus
                .post(event);
             if (event.isCancelled()) {
@@ -96,7 +96,7 @@ public class ConnectionMixin {
    ) {
       if (this.receiving == PacketFlow.CLIENTBOUND) {
          try {
-            PacketEvent.Send event = new PacketEvent.Send(packet);
+            PacketEvent.Send event = new PacketEvent.Send(packet, (Connection)(Object)this);
             ClientAccess.eventBus
                .post(event);
             if (event.isCancelled()) {
@@ -114,7 +114,7 @@ public class ConnectionMixin {
    ) {
       if (this.receiving == PacketFlow.CLIENTBOUND) {
          try {
-            PacketEvent.PostSend event = new PacketEvent.PostSend(packet);
+            PacketEvent.PostSend event = new PacketEvent.PostSend(packet, (Connection)(Object)this);
             ClientAccess.eventBus
                .post(event);
          } catch (Exception eventFailure) {

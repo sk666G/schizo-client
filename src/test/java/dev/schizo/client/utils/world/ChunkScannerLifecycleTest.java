@@ -24,4 +24,46 @@ class ChunkScannerLifecycleTest {
          scanner.stop();
       }
    }
+
+   @Test
+   void callbacksRequireAnActiveMatchingSessionAndWorld() {
+      Object level = new Object();
+      Object replacementLevel = new Object();
+
+      assertTrue(ChunkScanner.matchesSessionContext(true, 7L, 7L, level, level));
+      assertFalse(ChunkScanner.matchesSessionContext(false, 7L, 7L, level, level));
+      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 8L, level, level));
+      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 7L, level, replacementLevel));
+      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 7L, null, null));
+   }
+
+   @Test
+   void restartingExecutorInvalidatesPreviouslyCapturedCallbacks() {
+      ChunkScanner scanner = new ChunkScanner(0, null, null, null);
+      Object level = new Object();
+      scanner.start();
+      try {
+         long capturedGeneration = scanner.sessionGeneration();
+
+         scanner.restartExecutor();
+
+         assertFalse(ChunkScanner.matchesSessionContext(
+            true, capturedGeneration, scanner.sessionGeneration(), level, level
+         ));
+      } finally {
+         scanner.stop();
+         ClientAccess.eventBus.unsubscribe(scanner);
+      }
+   }
+
+   @Test
+   void detectsWorldIdentityReplacementIncludingWorldLossAndCreation() {
+      Object firstLevel = new Object();
+      Object replacementLevel = new Object();
+
+      assertFalse(ChunkScanner.isLevelReplacement(firstLevel, firstLevel));
+      assertTrue(ChunkScanner.isLevelReplacement(firstLevel, replacementLevel));
+      assertTrue(ChunkScanner.isLevelReplacement(firstLevel, null));
+      assertTrue(ChunkScanner.isLevelReplacement(null, replacementLevel));
+   }
 }
