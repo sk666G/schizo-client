@@ -323,27 +323,40 @@ public final class BlockInteractionUtils implements ClientAccess {
          );
       }
 
-      if (requiresSneak) {
-         ClientContext.playerStateTracker.setSneaking(true);
-      }
-
-      isPlacingBlock = true;
-      MultiPlayerGameMode gameModeSnapshot = ClientAccess.schizoMinecraft.gameMode;
-      LocalPlayer playerSnapshot = ClientAccess.schizoMinecraft.player;
-      BlockHitResult hitResultSnapshot = new BlockHitResult(hitPosition, placingInAir ? direction : direction.getOpposite(), neighborSnapshot, false);
-      InteractionResult result = gameModeSnapshot.useItemOn(playerSnapshot, hand, hitResultSnapshot);
-      isPlacingBlock = false;
-      if (result instanceof Success success) {
-         if (success.swingSource() == SwingSource.CLIENT) {
-            ClientAccess.schizoMinecraft.player.swing(hand);
+      Vec3 interactionHitPosition = hitPosition;
+      Direction interactionDirection = direction;
+      Runnable placementAction = () -> runWithPlacementFlag(() -> {
+         MultiPlayerGameMode gameModeSnapshot = ClientAccess.schizoMinecraft.gameMode;
+         LocalPlayer playerSnapshot = ClientAccess.schizoMinecraft.player;
+         BlockHitResult hitResultSnapshot = new BlockHitResult(
+            interactionHitPosition,
+            placingInAir ? interactionDirection : interactionDirection.getOpposite(),
+            neighborSnapshot,
+            false
+         );
+         InteractionResult result = gameModeSnapshot.useItemOn(playerSnapshot, hand, hitResultSnapshot);
+         if (result instanceof Success success && success.swingSource() == SwingSource.CLIENT) {
+            playerSnapshot.swing(hand);
          }
-      }
+      });
 
       if (requiresSneak) {
-         ClientContext.playerStateTracker.setSneaking(false);
+         ClientContext.playerStateTracker.runSneaking(placementAction);
+      } else {
+         placementAction.run();
       }
 
       return true;
+   }
+
+   static void runWithPlacementFlag(Runnable action) {
+      boolean wasPlacingBlock = isPlacingBlock;
+      isPlacingBlock = true;
+      try {
+         action.run();
+      } finally {
+         isPlacingBlock = wasPlacingBlock;
+      }
    }
 
    private static Block getHeldBlock(InteractionHand hand) {
@@ -678,23 +691,29 @@ public final class BlockInteractionUtils implements ClientAccess {
       }
 
       boolean requiresSneak = requiresSneakForInteraction(neighborSnapshot) && !placingInAir;
-      if (requiresSneak) {
-         ClientContext.playerStateTracker.setSneaking(true);
-      }
-
       if (hitPosition == null) {
          hitPosition = position.getCenter().add(
             Vec3.atLowerCornerOf(direction.getUnitVec3i()).scale(MathConstants.HALF)
          );
       }
 
-      BlockHitResult hitResultSnapshot = new BlockHitResult(hitPosition, placingInAir ? direction : direction.getOpposite(), neighborSnapshot, false);
-      PacketSender.sendUseItemOn(hand, hitResultSnapshot);
-      SwingInteractionManager swingManager = ClientContext.swingManager;
-      SwingAction interactionKind = SwingAction.INTERACT;
-      swingManager.swing(hand, interactionKind);
+      BlockHitResult hitResultSnapshot = new BlockHitResult(
+         hitPosition,
+         placingInAir ? direction : direction.getOpposite(),
+         neighborSnapshot,
+         false
+      );
+      Runnable placementAction = () -> {
+         PacketSender.sendUseItemOn(hand, hitResultSnapshot);
+         SwingInteractionManager swingManager = ClientContext.swingManager;
+         SwingAction interactionKind = SwingAction.INTERACT;
+         swingManager.swing(hand, interactionKind);
+      };
+
       if (requiresSneak) {
-         ClientContext.playerStateTracker.setSneaking(false);
+         ClientContext.playerStateTracker.runSneaking(placementAction);
+      } else {
+         placementAction.run();
       }
 
       return true;
