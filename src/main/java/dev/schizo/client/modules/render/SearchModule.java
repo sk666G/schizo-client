@@ -459,12 +459,17 @@ public class SearchModule extends Module {
       boolean limitRange = !this.rangeSetting.isAtMaximum();
       float range = this.rangeSetting.getValue();
       float squaredRange = range * range;
+      Vec3 eyePosition = limitRange
+         ? ClientAccess.schizoMinecraft.player.getEyePosition()
+         : null;
 
       this.blocksByPosition.forEach((position, result) -> {
-         result.updateVisibility();
-         if (limitRange && this.isOutsideRange(position, squaredRange)) {
+         if (limitRange && !SearchRenderRangePolicy.isWithinSquaredRange(
+            eyePosition, position, squaredRange
+         )) {
             return;
          }
+         result.updateVisibility();
 
          if (result.visible) {
             if (drawFill) {
