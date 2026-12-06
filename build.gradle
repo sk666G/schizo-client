@@ -1,3 +1,4 @@
+// Groovy | Minecraft 1.21.11 Fabric client | Schizo build
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
@@ -115,7 +116,7 @@ fabricApi {
 }
 
 // The Fabric icon uses the same uploaded raster image as the live GUI.
-def emblemSource = layout.projectDirectory.file('src/main/resources/assets/schizo/textures/gui/branding/purple_g.png')
+def emblemSource = layout.projectDirectory.file('src/main/resources/assets/schizo/textures/gui/branding/red_g.png')
 def emblemResources = layout.buildDirectory.dir('generated/resources/emblem')
 def generateEmblemIcon = tasks.register('generateEmblemIcon') {
     inputs.file(emblemSource).withPathSensitivity(PathSensitivity.RELATIVE)
