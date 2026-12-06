@@ -22,10 +22,9 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.HashSet;
-import java.util.Locale;
 import java.util.Set;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
@@ -231,13 +230,39 @@ public final class WaypointRegistry extends AbstractRegistry<Waypoint> implement
    }
 
    private static WaypointIdentity identityOf(Waypoint waypoint) {
-      return new WaypointIdentity(
-         waypoint.getName().toLowerCase(Locale.ROOT),
-         waypoint.getServer().toLowerCase(Locale.ROOT)
-      );
+      return new WaypointIdentity(waypoint.getName(), waypoint.getServer());
    }
 
-   private record WaypointIdentity(String name, String server) {}
+   private static final class WaypointIdentity {
+      private final String name;
+      private final String server;
+
+      private WaypointIdentity(String name, String server) {
+         this.name = name;
+         this.server = server;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         return other instanceof WaypointIdentity identity
+            && this.name.equalsIgnoreCase(identity.name)
+            && this.server.equalsIgnoreCase(identity.server);
+      }
+
+      @Override
+      public int hashCode() {
+         return 31 * caseInsensitiveHash(this.name) + caseInsensitiveHash(this.server);
+      }
+
+      private static int caseInsensitiveHash(String value) {
+         int hash = 0;
+         for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
+            hash = 31 * hash + Character.toLowerCase(Character.toUpperCase(character));
+         }
+         return hash;
+      }
+   }
 
    static boolean hasSameIdentity(Waypoint first, Waypoint second) {
       if (first == null || second == null) {
