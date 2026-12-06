@@ -118,7 +118,7 @@ class SetSettingTransactionTest {
 
       assertThrows(
          IllegalStateException.class,
-         () -> setting.fromJson(JsonParser.parseString("[\\"minecraft:dirt\\"]"))
+         () -> setting.fromJson(JsonParser.parseString("[\"minecraft:dirt\"]"))
       );
 
       assertSame(original, setting.getValue());
