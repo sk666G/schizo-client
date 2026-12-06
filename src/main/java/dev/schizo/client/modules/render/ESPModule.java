@@ -1,3 +1,4 @@
+// Java 21 | Minecraft 1.21.11 Fabric client | Schizo
 /*
  * ─────────────────────────────────────────────
  * Licensed under the MIT License.
@@ -114,6 +115,7 @@ public class ESPModule extends Module {
    private static ColorsModule colorsModule;
    protected final Setting<Boolean> entitiesSetting;
    protected final Setting<Boolean> entityDrawSetting;
+   private final Setting<Boolean> circleSetting;
    final Setting<EntityMode> entityModeSetting;
    final Setting<ShadowMode> entityShadowSetting;
    final Setting<Float> entityLengthSetting;
@@ -403,20 +405,36 @@ public class ESPModule extends Module {
       }
    }
 
-   private void renderEntityBoxes(WorldRenderEvent event, Iterable<Entity> entities) {
+   private void renderEntityVisuals(WorldRenderEvent event, Iterable<Entity> entities) {
       float partialTick = event.getPartialTick();
+      boolean drawBoxes = this.entityModeSetting.getValue() == EntityMode.BOX;
+      boolean drawCircles = this.circleSetting.getValue();
+      float lineWidth = this.lineWidthSetting.getValue();
+      PoseStack poses = event.getPoseStack();
       for (Entity entity : entities) {
          ESPRenderHelper helperSnapshot = this.renderHelper;
-         if (helperSnapshot.shouldRenderEntity(entity)) {
-            PoseStack fillPoses = event.getPoseStack();
-            AABB interpolatedBounds = BoundingBoxUtils.getRenderBounds(entity, partialTick);
-            ESPRenderHelper fillColorHelper = this.renderHelper;
-            WorldBoxRenderer.fillBox(fillPoses, interpolatedBounds, fillColorHelper.getEntityColor(entity, true));
-            PoseStack outlinePoses = event.getPoseStack();
-            ESPRenderHelper outlineColorHelper = this.renderHelper;
-            Color outlineColor = outlineColorHelper.getEntityColor(entity, false);
-            Float configuredLineWidth = this.lineWidthSetting.getValue();
-            WorldBoxRenderer.outlineBox(outlinePoses, interpolatedBounds, outlineColor, configuredLineWidth);
+         if (!helperSnapshot.shouldRenderEntity(entity)) {
+            continue;
+         }
+
+         AABB interpolatedBounds = BoundingBoxUtils.getRenderBounds(entity, partialTick);
+         Color outlineColor = helperSnapshot.getEntityColor(entity, false);
+         if (drawBoxes) {
+            WorldBoxRenderer.fillBox(poses, interpolatedBounds, helperSnapshot.getEntityColor(entity, true));
+            WorldBoxRenderer.outlineBox(poses, interpolatedBounds, outlineColor, lineWidth);
+         }
+         if (drawCircles && lineWidth > 0.0F) {
+            double radius = Math.max(interpolatedBounds.getXsize(), interpolatedBounds.getZsize()) * 0.5D + 0.04D;
+            WorldBoxRenderer.outlineCircle(
+               poses,
+               (interpolatedBounds.minX + interpolatedBounds.maxX) * 0.5D,
+               interpolatedBounds.minY + 0.025D,
+               (interpolatedBounds.minZ + interpolatedBounds.maxZ) * 0.5D,
+               (float)radius,
+               32,
+               outlineColor,
+               lineWidth
+            );
          }
       }
    }
@@ -460,8 +478,9 @@ public class ESPModule extends Module {
             entities.add(collectedEntity);
          }
          ArrayList<ESPItemGroup> itemGroups = new ArrayList<>();
-         if (this.entityDrawSetting.getValue() && this.entityModeSetting.getValue() == EntityMode.BOX) {
-            this.renderEntityBoxes(event, entities);
+         if (this.entityDrawSetting.getValue()
+            && (this.entityModeSetting.getValue() == EntityMode.BOX || this.circleSetting.getValue())) {
+            this.renderEntityVisuals(event, entities);
          }
          for (Entity entity : entities) {
             if (entity instanceof ItemEntity itemEntity && this.itemDrawSetting.getValue()) {
@@ -688,6 +707,7 @@ public class ESPModule extends Module {
       this.entitiesSetting = this.add(new BooleanSetting("Entities", true).markAsGroup().markVisibilityDependency());
       this.entityDrawSetting = this.add(new BooleanSetting("Draw", true).dependsOn(this.entitiesSetting));
       this.entityModeSetting = this.add(new EnumSetting<>("Mode", EntityMode.BOX).dependsOn(this.entitiesSetting));
+      this.circleSetting = this.add(new BooleanSetting("Circle", false).dependsOn(this.entitiesSetting, this.entityDrawSetting));
       this.entityModeSetting.setConfigName("EntityMode");
       this.entityShadowSetting = this.add(new EnumSetting<>("Shadow", ShadowMode.BLACK, ignored -> this.isEntity2D()).dependsOn(this.entitiesSetting));
       this.entityLengthSetting = this.add(new NumberSetting<>("Length", 1.0F, 0.1F, 1.0F, ignored -> this.isEntity2D()).dependsOn(this.entitiesSetting));
@@ -746,7 +766,9 @@ public class ESPModule extends Module {
       this.lightSetting = this.add(new BooleanSetting("Light", false).dependsOn(this.othersSetting));
       this.chorusSetting = this.add(new BooleanSetting("Chorus", false).dependsOn(this.othersSetting));
       this.chorusTextSetting = this.add(new ColorSetting("ChorusText", new Color(-1, true)).dependsOn(this.othersSetting, this.chorusSetting));
-      this.lineWidthSetting = this.add(new NumberSetting<>("LineWidth", 1.0F, 0.0F, 4.0F, ignored -> this.entityModeSetting.getValue() == EntityMode.BOX).dependsOn(this.entitiesSetting));
+      this.lineWidthSetting = this.add(new NumberSetting<>("LineWidth", 1.0F, 0.0F, 4.0F,
+         ignored -> this.entityModeSetting.getValue() == EntityMode.BOX || this.circleSetting.getValue())
+         .dependsOn(this.entitiesSetting));
       this.chorusPositions = Collections.synchronizedMap(new HashMap<>());
       this.visibleBlockEntities = new ObjectArrayList<>(64);
       this.blockRefreshTimer = new ElapsedTimer();
