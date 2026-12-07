@@ -23,6 +23,22 @@ class MeshBufferLazyAllocationTest {
       assertTrue(buffer.isEmpty());
    }
 
+   @Test void discardPendingAbortsAnUnfinishedBatchAndAllowsReuse() {
+      MeshBuffer buffer = MeshBuffer.create();
+      buffer.begin(Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+      buffer.addVertex(0.0F, 0.0F, 0.0F).setColor(0xFFFFFFFF);
+      assertTrue(buffer.isBuilding());
+
+      buffer.discardPending();
+      assertFalse(buffer.isBuilding());
+      assertTrue(buffer.isEmpty());
+
+      buffer.begin(Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+      buffer.addVertex(1.0F, 1.0F, 0.0F).setColor(0xFFFFFFFF);
+      assertTrue(buffer.isBuilding());
+      buffer.discardPending();
+   }
+
    @Test void invalidCapacityIsRejectedBeforeAnyNativeAllocation() {
       assertThrows(IllegalArgumentException.class, () -> MeshBuffer.create(-1));
       assertThrows(IllegalArgumentException.class, () -> MeshBuffer.create(0));
