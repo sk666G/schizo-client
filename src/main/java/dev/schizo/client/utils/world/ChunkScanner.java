@@ -130,12 +130,14 @@ public class ChunkScanner implements ClientAccess {
 
    @EventHandler
    public void onPacketReceive(PacketEvent.Receive event) {
+      // Capture the session before checking the packet connection. If a disconnect
+      // and reconnect happen between those operations, the generation check below
+      // rejects this packet instead of assigning it to the new session.
+      ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
+      long expectedGeneration = this.sessionGeneration;
       if (!event.isFrom(ClientAccess.currentPlayConnection())) {
          return;
       }
-
-      ClientLevel expectedLevel = ClientAccess.schizoMinecraft.level;
-      long expectedGeneration = this.sessionGeneration;
       if (!this.isCurrentSession(expectedGeneration, expectedLevel)) {
          return;
       }
