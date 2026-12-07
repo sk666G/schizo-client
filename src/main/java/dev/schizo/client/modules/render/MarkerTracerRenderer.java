@@ -141,10 +141,9 @@ public final class MarkerTracerRenderer extends TracerRenderer {
 
       float[] cameraAngles = getCameraAngles(cameraEntity);
       Vec3 localPosition = localPlayer.getPosition(tickDelta);
-      if (cameraEntity != null) {
-         MeshDrawContext.getBuffer().begin(
-            Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR
-         );
+      MeshBuffer markerBuffer = MeshDrawContext.getBuffer();
+      markerBuffer.begin(Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+      try {
          Iterator players = level.players().iterator();
 
          while (players.hasNext()) {
@@ -229,10 +228,20 @@ public final class MarkerTracerRenderer extends TracerRenderer {
             }
          }
 
-         GL11C.glEnable(2881);
-         MeshDrawContext.getBuffer().draw(ClientRenderTypes.guiTriangles());
-
-         GL11C.glDisable(2881);
+         boolean polygonSmoothWasEnabled = GL11C.glIsEnabled(GL11C.GL_POLYGON_SMOOTH);
+         GL11C.glEnable(GL11C.GL_POLYGON_SMOOTH);
+         try {
+            markerBuffer.draw(ClientRenderTypes.guiTriangles());
+         } finally {
+            if (polygonSmoothWasEnabled) {
+               GL11C.glEnable(GL11C.GL_POLYGON_SMOOTH);
+            } else {
+               GL11C.glDisable(GL11C.GL_POLYGON_SMOOTH);
+            }
+         }
+      } catch (RuntimeException | Error failure) {
+         markerBuffer.discardPending();
+         throw failure;
       }
    }
 
