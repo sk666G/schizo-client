@@ -241,7 +241,8 @@ public class ChunkScanner implements ClientAccess {
          expectedGeneration,
          this.sessionGeneration,
          expectedLevel,
-         ClientAccess.schizoMinecraft == null ? null : ClientAccess.schizoMinecraft.level
+         ClientAccess.schizoMinecraft == null ? null : ClientAccess.schizoMinecraft.level,
+         this.observedLevel
       );
    }
 
@@ -250,12 +251,14 @@ public class ChunkScanner implements ClientAccess {
       long expectedGeneration,
       long currentGeneration,
       Object expectedLevel,
-      Object currentLevel
+      Object currentLevel,
+      Object observedLevel
    ) {
       return running
          && expectedGeneration == currentGeneration
          && expectedLevel != null
-         && expectedLevel == currentLevel;
+         && expectedLevel == currentLevel
+         && expectedLevel == observedLevel;
    }
 
    long sessionGeneration() {
@@ -297,11 +300,13 @@ public class ChunkScanner implements ClientAccess {
 
    @EventHandler(priority = 200)
    private void onConnectScreenConnectEvent(ConnectScreenConnectEvent event) {
+      this.observedLevel = null;
       this.restartExecutor();
    }
 
    @EventHandler(priority = 200)
    private void onMinecraftDisconnectEvent(MinecraftDisconnectEvent event) {
+      this.observedLevel = null;
       this.restartExecutor();
    }
 
