@@ -53,6 +53,19 @@ class OffscreenArrowLayoutTest {
    }
 
    @Test
+   void usesTheRemainingAxisWhenOnlyOneViewportDimensionCanFitTheMargin() {
+      OffscreenArrowLayout.Position shortViewport =
+         OffscreenArrowLayout.atScreenEdge(320.0F, 20.0F, 45.0F, 0.0F, 14.0F, 4.0F);
+      OffscreenArrowLayout.Position narrowViewport =
+         OffscreenArrowLayout.atScreenEdge(8.0F, 180.0F, 45.0F, 0.0F, 14.0F, 4.0F);
+
+      assertEquals(310.0F, shortViewport.x(), 0.001F);
+      assertEquals(10.0F, shortViewport.y(), 0.001F);
+      assertEquals(4.0F, narrowViewport.x(), 0.001F);
+      assertEquals(4.0F, narrowViewport.y(), 0.001F);
+   }
+
+   @Test
    void handlesSmallViewportsAndNonFinitePitchWithoutNanCoordinates() {
       OffscreenArrowLayout.Position small =
          OffscreenArrowLayout.atScreenEdge(8.0F, 6.0F, 45.0F, Float.NaN, 48.0F, 4.0F);
