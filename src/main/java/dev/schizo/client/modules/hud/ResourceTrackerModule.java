@@ -39,6 +39,7 @@ public final class ResourceTrackerModule extends HudWidgetModule {
    private static final float ROW_HEIGHT = 18.0F;
    private static final Color BACKGROUND = new Color(10, 12, 16, 218);
    private static final Color BORDER = new Color(255, 255, 255, 48);
+   private static final Color LABEL_COLOR = new Color(232, 236, 244);
    private static final Color NORMAL_COUNT = new Color(232, 236, 244);
    private static final Color LOW_COUNT = new Color(255, 105, 112);
 
@@ -98,7 +99,7 @@ public final class ResourceTrackerModule extends HudWidgetModule {
          }
 
          float textX = PADDING + 20.0F;
-         font.drawWithShadow(poses, row.label, textX, rowY + 4.0F, new Color(232, 236, 244));
+         font.drawWithShadow(poses, row.label, textX, rowY + 4.0F, LABEL_COLOR);
          String countText = Integer.toString(count);
          float countX = width - PADDING - font.getWidth(countText);
          Color countColor = ResourceTrackerMath.isLowStock(count, this.lowThresholdSetting.getValue())
@@ -108,6 +109,7 @@ public final class ResourceTrackerModule extends HudWidgetModule {
          rowY += ROW_HEIGHT;
       }
 
+      GuiDrawUtils.flush();
       if (renderedItem) {
          RenderUtils.INSTANCE.flushEntities();
       }
