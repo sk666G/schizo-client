@@ -163,16 +163,36 @@ public final class PacketSender implements ClientAccess {
    }
 
    public static void sendDirect(Packet packet) {
-      if (packet != null) {
-         Connection connection = ClientAccess.schizoMinecraft.player.connection.getConnection();
+      sendDirect(ClientAccess.currentPlayConnection(), packet);
+   }
+
+   /**
+    * Sends on the connection that owns the response, never whichever player
+    * connection happens to be current when an asynchronous callback runs.
+    *
+    * @return true when the write was accepted by the captured connection's event loop
+    */
+   public static boolean sendDirect(Connection connection, Packet packet) {
+      if (packet == null || connection == null || !connection.isConnected()) {
+         return false;
+      }
+
+      Runnable write = () -> {
          if (connection.isConnected()) {
             connection.sentPackets++;
-            if (connection.channel.eventLoop().inEventLoop()) {
-               connection.channel.writeAndFlush(packet);
-            } else {
-               connection.channel.eventLoop().execute(() -> connection.channel.writeAndFlush(packet));
-            }
+            connection.channel.writeAndFlush(packet);
          }
+      };
+      if (connection.channel.eventLoop().inEventLoop()) {
+         write.run();
+         return true;
+      }
+
+      try {
+         connection.channel.eventLoop().execute(write);
+         return true;
+      } catch (java.util.concurrent.RejectedExecutionException eventLoopUnavailable) {
+         return false;
       }
    }
 
