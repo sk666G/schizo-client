@@ -276,6 +276,7 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
       DataComponentType targetFoodComponent = DataComponents.FOOD;
       if (targetSlotStack.has(targetFoodComponent) && !this.tickAllowsSwap) return;
 
+      boolean[] swapCompleted = {false};
       InventorySwapGuard.runWithCleanup(
          () -> {
             this.beginInventorySwap();
@@ -301,15 +302,22 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
                swapGameMode.handleInventoryMouseClick(containerId, chosenContainerSlot, 40, swapClick, swapPlayer);
                this.previousSwapSlot = chosenContainerSlot;
                this.swapDelayTimer.reset();
-            } else {
-               this.swapSlotToOffhand(chosenContainerSlot);
+               swapCompleted[0] = true;
+            } else if (this.swapSlotToOffhand(chosenContainerSlot)) {
                this.previousSwapSlot = chosenContainerSlot;
+               swapCompleted[0] = true;
             }
-            this.previousMenuClass = menuClass;
-            RECENT_SWAP_TIMER.reset();
+
+            if (swapCompleted[0]) {
+               this.previousMenuClass = menuClass;
+               RECENT_SWAP_TIMER.reset();
+            }
          },
          this::endInventorySwap
       );
+      if (!swapCompleted[0]) {
+         return;
+      }
       KeyMapping useKey = ClientAccess.schizoMinecraft.options.keyUse;
       if (KeyUtils.isPhysicallyDown(useKey)) {
          DataComponentType swapFoodComponent = DataComponents.FOOD;
@@ -333,17 +341,18 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
          && ClientAccess.schizoMinecraft.player.inventoryMenu == ClientAccess.schizoMinecraft.player.containerMenu
          && !(ClientAccess.schizoMinecraft.screen instanceof ContainerScreen);
    }
-   private void swapSlotToOffhand(int containerSlot) {
-      ElapsedTimer delayTimer = this.swapDelayTimer;
-
-      long delayMillis = (this.delaySetting.getValue()).intValue();
-      if (!delayTimer.hasElapsed(delayMillis)) return;
+   private boolean swapSlotToOffhand(int containerSlot) {
+      long delayMillis = this.delaySetting.getValue().intValue();
+      if (!this.swapDelayTimer.hasElapsed(delayMillis)) {
+         return false;
+      }
       NonNullList menuSlots = ClientAccess.schizoMinecraft.player.containerMenu.slots;
-      int menuSlotCount = menuSlots.size();
-      if (menuSlotCount <= 45) return;
+      if (menuSlots.size() <= 45) {
+         return false;
+      }
       InventoryUtils.swapSlotsWithPickup(containerSlot, 45);
-
       this.swapDelayTimer.reset();
+      return true;
    }
    private static boolean shouldUseStrictTick() {
       if (RotationManager.isSilentRotationMode()) return false;
