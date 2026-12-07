@@ -276,6 +276,7 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
       DataComponentType targetFoodComponent = DataComponents.FOOD;
       if (targetSlotStack.has(targetFoodComponent) && !this.tickAllowsSwap) return;
 
+      int selectedContainerSlot = chosenContainerSlot;
       boolean[] swapCompleted = {false};
       InventorySwapGuard.runWithCleanup(
          () -> {
@@ -299,12 +300,12 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
                MultiPlayerGameMode swapGameMode = ClientAccess.schizoMinecraft.gameMode;
                ClickType swapClick = ClickType.SWAP;
                LocalPlayer swapPlayer = ClientAccess.schizoMinecraft.player;
-               swapGameMode.handleInventoryMouseClick(containerId, chosenContainerSlot, 40, swapClick, swapPlayer);
-               this.previousSwapSlot = chosenContainerSlot;
+               swapGameMode.handleInventoryMouseClick(containerId, selectedContainerSlot, 40, swapClick, swapPlayer);
+               this.previousSwapSlot = selectedContainerSlot;
                this.swapDelayTimer.reset();
                swapCompleted[0] = true;
-            } else if (this.swapSlotToOffhand(chosenContainerSlot)) {
-               this.previousSwapSlot = chosenContainerSlot;
+            } else if (this.swapSlotToOffhand(selectedContainerSlot)) {
+               this.previousSwapSlot = selectedContainerSlot;
                swapCompleted[0] = true;
             }
 
