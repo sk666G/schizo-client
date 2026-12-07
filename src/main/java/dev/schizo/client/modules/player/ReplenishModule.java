@@ -93,20 +93,21 @@ public class ReplenishModule extends Module {
       }
       if (sourceSlot == -1) return false;
       int count = source.getCount();
+      int selectedSourceSlot = selectedSourceSlot;
       boolean useSwap = count > source.getMaxStackSize() * threshold * 1.5D || count == source.getMaxStackSize();
       InventorySwapGuard.runWithCleanup(
          () -> {
             ClientContext.inventoryStateManager.setClickBatching(true);
             if (this.sortSetting.getValue() && count != 1 && target.getMaxStackSize() - target.getCount() > count) {
-               InventoryUtils.clickSlot(sourceSlot, 0, ClickType.PICKUP);
-               InventoryUtils.clickSlot(sourceSlot, 1, ClickType.PICKUP);
+               InventoryUtils.clickSlot(selectedSourceSlot, 0, ClickType.PICKUP);
+               InventoryUtils.clickSlot(selectedSourceSlot, 1, ClickType.PICKUP);
                InventoryUtils.clickSlot(InventoryUtils.toMenuSlot(hotbarSlot), 0, ClickType.PICKUP);
             } else if (InventoryUtils.isHotbarFull()) {
-               InventoryUtils.clickSlot(sourceSlot, 0, ClickType.QUICK_MOVE);
+               InventoryUtils.clickSlot(selectedSourceSlot, 0, ClickType.QUICK_MOVE);
             } else if (useSwap) {
-               InventoryUtils.clickSlot(sourceSlot, hotbarSlot, ClickType.SWAP);
+               InventoryUtils.clickSlot(selectedSourceSlot, hotbarSlot, ClickType.SWAP);
             } else {
-               InventoryUtils.swapSlotsWithPickup(sourceSlot, InventoryUtils.toMenuSlot(hotbarSlot));
+               InventoryUtils.swapSlotsWithPickup(selectedSourceSlot, InventoryUtils.toMenuSlot(hotbarSlot));
             }
          },
          () -> ClientContext.inventoryStateManager.setClickBatching(false)
