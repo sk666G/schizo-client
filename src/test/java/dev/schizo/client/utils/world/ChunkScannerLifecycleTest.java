@@ -58,7 +58,7 @@ class ChunkScannerLifecycleTest {
          scanner.restartExecutor();
 
          assertFalse(ChunkScanner.matchesSessionContext(
-            true, capturedGeneration, scanner.sessionGeneration(), level, level
+            true, capturedGeneration, scanner.sessionGeneration(), level, level, level
          ));
       } finally {
          scanner.stop();
@@ -75,5 +75,8 @@ class ChunkScannerLifecycleTest {
       assertTrue(ChunkScanner.isLevelReplacement(firstLevel, replacementLevel));
       assertTrue(ChunkScanner.isLevelReplacement(firstLevel, null));
       assertTrue(ChunkScanner.isLevelReplacement(null, replacementLevel));
+      assertTrue(ChunkScanner.isInvalidatedLevel(firstLevel, firstLevel));
+      assertFalse(ChunkScanner.isInvalidatedLevel(firstLevel, replacementLevel));
+      assertFalse(ChunkScanner.isInvalidatedLevel(null, null));
    }
 }
