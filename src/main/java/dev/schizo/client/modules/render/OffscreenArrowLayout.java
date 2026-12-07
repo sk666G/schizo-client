@@ -46,10 +46,10 @@ final class OffscreenArrowLayout {
       double pitchFraction = Math.max(Math.abs(clampedPitch) / 90.0D, 0.4D);
       double vertical = -Math.cos(angle) * pitchFraction;
 
-      double horizontalDistance = Math.abs(horizontal) > AXIS_EPSILON
+      double horizontalDistance = halfWidth > AXIS_EPSILON && Math.abs(horizontal) > AXIS_EPSILON
          ? halfWidth / Math.abs(horizontal)
          : Double.POSITIVE_INFINITY;
-      double verticalDistance = Math.abs(vertical) > AXIS_EPSILON
+      double verticalDistance = halfHeight > AXIS_EPSILON && Math.abs(vertical) > AXIS_EPSILON
          ? halfHeight / Math.abs(vertical)
          : Double.POSITIVE_INFINITY;
       double distance = Math.min(horizontalDistance, verticalDistance);
