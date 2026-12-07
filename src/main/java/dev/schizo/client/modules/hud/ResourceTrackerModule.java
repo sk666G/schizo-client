@@ -132,10 +132,7 @@ public final class ResourceTrackerModule extends HudWidgetModule {
       }
 
       this.clearCounts();
-      for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-         this.addStack(player.getInventory().getItem(slot));
-      }
-      for (ItemStack stack : player.inventoryMenu.getCraftSlots().getItems()) {
+      for (ItemStack stack : player.getInventory()) {
          this.addStack(stack);
       }
    }
