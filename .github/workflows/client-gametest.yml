@@ -2,9 +2,9 @@ name: Schizo client gametests
 
 on:
   push:
-    branches: [zio-rebuild-v7, 'lunyx/runtime-*', 'lunyx/final-*', lunyx/studio-final-gui-completion-v1, codex/genesis-ii-client-completion, schizo-agent/converged-integration-20261204]
+    branches: [zio-rebuild-v7, 'lunyx/runtime-*', 'lunyx/final-*', lunyx/studio-final-gui-completion-v1, codex/genesis-ii-client-completion, schizo-agent/converged-integration-20261204, schizo-agent/edge-markers-resource-tracker-20261207]
   pull_request:
-    branches: ['schizo-agent/*-integration-20261204']
+    branches: ['schizo-agent/*-integration-20261204', schizo-agent/prestige-inspired-target-hud-20261206]
   workflow_dispatch:
 
 permissions:
