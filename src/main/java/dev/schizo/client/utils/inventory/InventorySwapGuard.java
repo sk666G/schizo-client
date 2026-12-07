@@ -11,7 +11,7 @@ package dev.schizo.client.utils.inventory;
 
 import java.util.Objects;
 
-/** Runs an inventory action between a successful temporary swap and its restoration. */
+/** Provides exception-safe cleanup for inventory actions and temporary swaps. */
 public final class InventorySwapGuard {
    private InventorySwapGuard() {
    }
