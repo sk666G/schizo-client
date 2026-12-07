@@ -29,6 +29,7 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -134,7 +135,11 @@ public final class ResourceTrackerModule extends HudWidgetModule {
       }
 
       this.clearCounts();
-      for (ItemStack stack : player.getInventory()) {
+      Inventory inventory = player.getInventory();
+      for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+         this.addStack(inventory.getItem(slot));
+      }
+      for (ItemStack stack : player.inventoryMenu.getCraftSlots().getItems()) {
          this.addStack(stack);
       }
    }
