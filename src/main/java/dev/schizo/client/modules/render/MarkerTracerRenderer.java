@@ -64,7 +64,7 @@ public final class MarkerTracerRenderer extends TracerRenderer {
             relativeYaw,
             cameraAngles[1],
             this.module.edgeMarginSetting.getValue(),
-            4.0F
+            5.0F
          );
          markerX = position.x();
          markerY = position.y();
