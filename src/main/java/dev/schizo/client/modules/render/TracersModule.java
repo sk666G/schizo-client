@@ -49,6 +49,8 @@ public class TracersModule extends Module {
    private final Setting<Float> maxDistanceSetting;
    public final Setting<Integer> shadowSetting;
    public final Setting<Float> distanceSetting;
+   final Setting<Boolean> edgeMarkersSetting;
+   final Setting<Float> edgeMarginSetting;
    public final Setting<Float> lineWidthSetting;
    public final Setting<Boolean> stemSetting;
    private final Setting<Boolean> colorsSetting;
@@ -203,7 +205,7 @@ public class TracersModule extends Module {
    public TracersModule() {
       super(
          "Tracers",
-         "Draws lines from your crosshair to the players nearby.",
+         "Draws lines or directional markers for nearby players.",
          ModuleCategory.RENDER,
          new String[0]
       );
@@ -212,7 +214,12 @@ public class TracersModule extends Module {
       this.minDistanceSetting = this.add(new NumberSetting<>("MinDistance", 0.0F, 0.0F, 128.0F).withUnit("m"));
       this.maxDistanceSetting = this.add(new NumberSetting<>("MaxDistance", 256.0F, 8.0F, 256.0F).withUnit("m"));
       this.shadowSetting = this.add(new NumberSetting<>("Shadow", 1, 0, 3, (ignored -> this.modeSetting.getValue() == TracersModeChoice.MARKER)));
-      this.distanceSetting = this.add(new NumberSetting<>("Distance", 16.0F, 8.0F, 50.0F, (ignored -> this.modeSetting.getValue() == TracersModeChoice.MARKER)).withUnit("px"));
+      this.edgeMarkersSetting = this.add(new BooleanSetting("EdgeMarkers", false,
+         ignored -> this.modeSetting.getValue() == TracersModeChoice.MARKER));
+      this.edgeMarginSetting = this.add(new NumberSetting<>("EdgeMargin", 14.0F, 4.0F, 48.0F,
+         ignored -> this.modeSetting.getValue() == TracersModeChoice.MARKER && this.edgeMarkersSetting.getValue()).withUnit("px"));
+      this.distanceSetting = this.add(new NumberSetting<>("Distance", 16.0F, 8.0F, 50.0F,
+         ignored -> this.modeSetting.getValue() == TracersModeChoice.MARKER && !this.edgeMarkersSetting.getValue()).withUnit("px"));
       this.lineWidthSetting = this.add(new NumberSetting<>("LineWidth", 1.0F, 0.1F, 5.0F, (ignored -> this.modeSetting.getValue() == TracersModeChoice.LINES)));
       Predicate<Object> stemVisibility = ignored -> this.modeSetting.getValue() == TracersModeChoice.LINES;
       this.stemSetting = this.add(new BooleanSetting("Stem", true, stemVisibility));

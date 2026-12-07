@@ -59,7 +59,8 @@ public class MeshBuffer implements VertexConsumer {
       return finishBatch(batch, this.byteBuffer);
    }
 
-   void discardPending() {
+   /** Discards an unfinished batch and makes its unpublished native bytes reusable. */
+   public void discardPending() {
       this.builder = null;
       if (this.byteBuffer != null) discardUnpublishedBytes(this.byteBuffer);
    }
