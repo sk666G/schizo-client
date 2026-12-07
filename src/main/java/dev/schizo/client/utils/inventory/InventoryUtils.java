@@ -324,17 +324,55 @@ public final class InventoryUtils implements ClientAccess {
 
    public static void swapBack(int previousSlot, InventoryUtils.SwapSlot slot) {
       if (!slot.isFound() || slot.hand() == InteractionHand.OFF_HAND) return;
-      if (slot.hotbar()) selectHotbarSlot(previousSlot);
-      else swapIntoSelectedSlot(slot.slot());
+      if (slot.hotbar()) {
+         selectHotbarSlot(previousSlot);
+      } else {
+         swapWithHotbarSlot(toMenuSlot(slot.slot()), previousSlot);
+      }
    }
 
    public static void runWithSwap(int previousSlot, InventoryUtils.SwapSlot slot, Runnable action) {
       if (!slot.isFound()) return;
+
+      LocalPlayer player = ClientAccess.schizoMinecraft.player;
+      AbstractContainerMenu menu = player.containerMenu;
+      int containerId = menu.containerId;
+      ItemStack sourceStackBefore = slot.getStack().copy();
+      ItemStack selectedStackBefore = player.getInventory().getItem(previousSlot).copy();
+      boolean swapWillChangeState = slot.hand() != InteractionHand.OFF_HAND && !slot.isInHand();
+
       InventorySwapGuard.run(
          () -> swapTo(slot),
          action,
-         () -> swapBack(previousSlot, slot)
+         () -> {
+            if (ClientAccess.schizoMinecraft.player == player
+               && player.containerMenu == menu
+               && menu.containerId == containerId) {
+               swapBack(previousSlot, slot);
+            }
+         },
+         () -> {
+            if (!swapWillChangeState
+               || ClientAccess.schizoMinecraft.player != player
+               || player.containerMenu != menu
+               || menu.containerId != containerId) {
+               return false;
+            }
+            if (slot.hotbar()) {
+               return player.getInventory().getSelectedSlot() == slot.slot();
+            }
+
+            ItemStack selectedStackAfter = player.getInventory().getItem(previousSlot);
+            ItemStack sourceStackAfter = player.getInventory().getItem(slot.slot());
+            return areStacksEquivalent(selectedStackAfter, sourceStackBefore)
+               && areStacksEquivalent(sourceStackAfter, selectedStackBefore);
+         }
       );
+   }
+
+   private static boolean areStacksEquivalent(ItemStack first, ItemStack second) {
+      return first.getCount() == second.getCount()
+         && ItemStack.isSameItemSameComponents(first, second);
    }
 
    public static boolean isEnderChestScreen(Screen screen) {
