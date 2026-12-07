@@ -84,30 +84,50 @@ public final class ResourceTrackerModule extends HudWidgetModule {
       boolean hasWorld = ClientAccess.schizoMinecraft.level != null;
       boolean previousBlockItem = false;
       boolean renderedItem = false;
-      for (ResourceRow row : this.visibleRows) {
-         int count = preview ? row.previewCount : row.count;
-         if (hasWorld) {
-            boolean blockItem = row.icon.getItem() instanceof BlockItem;
-            if (renderedItem && blockItem != previousBlockItem) {
-               RenderUtils.INSTANCE.flushEntities();
+      try {
+         for (ResourceRow row : this.visibleRows) {
+            int count = preview ? row.previewCount : row.count;
+            if (hasWorld) {
+               boolean blockItem = row.icon.getItem() instanceof BlockItem;
+               if (renderedItem && blockItem != previousBlockItem) {
+                  RenderUtils.INSTANCE.flushEntities();
+               }
+               renderedItem = true;
+               GuiDrawUtils.drawItem(poses, row.icon, PADDING, rowY, 0.0F, false);
+               previousBlockItem = blockItem;
+            } else {
+               GuiDrawUtils.fillRect(poses, PADDING + 4.0F, rowY + 4.0F,
+                  PADDING + 12.0F, rowY + 12.0F, accent);
             }
-            GuiDrawUtils.drawItem(poses, row.icon, PADDING, rowY, 0.0F, false);
-            previousBlockItem = blockItem;
-            renderedItem = true;
-         } else {
-            GuiDrawUtils.fillRect(poses, PADDING + 4.0F, rowY + 4.0F,
-               PADDING + 12.0F, rowY + 12.0F, accent);
-         }
 
-         float textX = PADDING + 20.0F;
-         font.drawWithShadow(poses, row.label, textX, rowY + 4.0F, LABEL_COLOR);
-         String countText = Integer.toString(count);
-         float countX = width - PADDING - font.getWidth(countText);
-         Color countColor = ResourceTrackerMath.isLowStock(count, this.lowThresholdSetting.getValue())
-            ? LOW_COUNT
-            : NORMAL_COUNT;
-         font.drawWithShadow(poses, countText, countX, rowY + 4.0F, countColor);
-         rowY += ROW_HEIGHT;
+            float textX = PADDING + 20.0F;
+            font.drawWithShadow(poses, row.label, textX, rowY + 4.0F, LABEL_COLOR);
+            String countText = Integer.toString(count);
+            float countX = width - PADDING - font.getWidth(countText);
+            Color countColor = ResourceTrackerMath.isLowStock(count, this.lowThresholdSetting.getValue())
+               ? LOW_COUNT
+               : NORMAL_COUNT;
+            font.drawWithShadow(poses, countText, countX, rowY + 4.0F, countColor);
+            rowY += ROW_HEIGHT;
+         }
+      } catch (RuntimeException | Error failure) {
+         try {
+            GuiDrawUtils.flush();
+         } catch (RuntimeException | Error cleanupFailure) {
+            if (cleanupFailure != failure) {
+               failure.addSuppressed(cleanupFailure);
+            }
+         }
+         if (renderedItem) {
+            try {
+               RenderUtils.INSTANCE.flushEntities();
+            } catch (RuntimeException | Error cleanupFailure) {
+               if (cleanupFailure != failure) {
+                  failure.addSuppressed(cleanupFailure);
+               }
+            }
+         }
+         throw failure;
       }
 
       GuiDrawUtils.flush();
