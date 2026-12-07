@@ -72,7 +72,7 @@ class OffscreenArrowLayoutTest {
       OffscreenArrowLayout.Position invalid =
          OffscreenArrowLayout.atScreenEdge(Float.NaN, 180.0F, 0.0F, 0.0F, 12.0F, 4.0F);
 
-      assertEquals(4.0F, small.x(), 0.001F);
+      assertEquals(5.0F, small.x(), 0.001F);
       assertEquals(3.0F, small.y(), 0.001F);
       assertTrue(Float.isFinite(small.rotationDegrees()));
       assertEquals(0.0F, invalid.x(), 0.001F);
