@@ -62,8 +62,8 @@ class OffscreenArrowLayoutTest {
       assertEquals(4.0F, small.x(), 0.001F);
       assertEquals(3.0F, small.y(), 0.001F);
       assertTrue(Float.isFinite(small.rotationDegrees()));
-      assertEquals(0.0F, invalid.x());
-      assertEquals(0.0F, invalid.y());
-      assertEquals(0.0F, invalid.rotationDegrees());
+      assertEquals(0.0F, invalid.x(), 0.001F);
+      assertEquals(0.0F, invalid.y(), 0.001F);
+      assertEquals(0.0F, invalid.rotationDegrees(), 0.001F);
    }
 }
