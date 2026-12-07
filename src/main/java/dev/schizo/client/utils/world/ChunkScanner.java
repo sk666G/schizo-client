@@ -40,6 +40,7 @@ public class ChunkScanner implements ClientAccess {
    private volatile boolean running;
    private volatile long sessionGeneration;
    private volatile ClientLevel observedLevel;
+   private volatile ClientLevel invalidatedLevel;
 
    public synchronized void start() {
       if (this.running) {
@@ -49,6 +50,7 @@ public class ChunkScanner implements ClientAccess {
       this.observedLevel = ClientAccess.schizoMinecraft == null
          ? null
          : ClientAccess.schizoMinecraft.level;
+      this.invalidatedLevel = null;
       this.running = true;
       if (this.workerCount > 0) {
          this.executor = createExecutor(this.workerCount);
@@ -275,6 +277,7 @@ public class ChunkScanner implements ClientAccess {
       ExecutorService previous = this.executor;
       this.executor = null;
       this.observedLevel = null;
+      this.invalidatedLevel = null;
       if (previous != null) {
          previous.shutdownNow();
       }
@@ -288,8 +291,12 @@ public class ChunkScanner implements ClientAccess {
    @EventHandler(priority = 200)
    private void onLocalPlayerTickEvent(LocalPlayerTickEvent event) {
       ClientLevel currentLevel = ClientAccess.schizoMinecraft.level;
+      if (isInvalidatedLevel(this.invalidatedLevel, currentLevel)) {
+         return;
+      }
       if (isLevelReplacement(this.observedLevel, currentLevel)) {
          this.observedLevel = currentLevel;
+         this.invalidatedLevel = null;
          this.restartExecutor();
       }
    }
@@ -298,14 +305,24 @@ public class ChunkScanner implements ClientAccess {
       return observedLevel != currentLevel;
    }
 
+   static boolean isInvalidatedLevel(Object invalidatedLevel, Object currentLevel) {
+      return invalidatedLevel != null && invalidatedLevel == currentLevel;
+   }
+
    @EventHandler(priority = 200)
    private void onConnectScreenConnectEvent(ConnectScreenConnectEvent event) {
+      this.invalidatedLevel = ClientAccess.schizoMinecraft == null
+         ? null
+         : ClientAccess.schizoMinecraft.level;
       this.observedLevel = null;
       this.restartExecutor();
    }
 
    @EventHandler(priority = 200)
    private void onMinecraftDisconnectEvent(MinecraftDisconnectEvent event) {
+      this.invalidatedLevel = ClientAccess.schizoMinecraft == null
+         ? null
+         : ClientAccess.schizoMinecraft.level;
       this.observedLevel = null;
       this.restartExecutor();
    }
