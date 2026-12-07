@@ -34,6 +34,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -53,28 +54,37 @@ public final class MarkerTracerRenderer extends TracerRenderer {
    ) {
       float yawDifference = targetYaw - cameraAngles[0];
       float relativeYaw = Mth.wrapDegrees(yawDifference);
-      double capturedRelativeYaw = relativeYaw;
-      double angleRadians = Math.toRadians(capturedRelativeYaw);
-      float capturedCameraPitch = cameraAngles[1];
-      float negatedPitchLimit = -MathConstants.NINETY_DEGREES;
-      float maximumPitch = MathConstants.NINETY_DEGREES;
-      float clampedPitch = Mth.clamp(capturedCameraPitch, negatedPitchLimit, maximumPitch);
-      float pitchFraction = Math.abs(clampedPitch) / MathConstants.NINETY_DEGREES;
-      double centerX = screenWidth * MathConstants.HALF;
-      float markerX = (float)(centerX + Math.sin(angleRadians) * distance);
-      double centerY = screenHeight * MathConstants.HALF;
-      double cosine = Math.cos(angleRadians);
+      float markerX;
+      float markerY;
+      float markerRotation;
 
-      float markerY = (float)(centerY - cosine * (distance * Math.max(pitchFraction, 0.4F)));
+      if (this.module.edgeMarkersSetting.getValue()) {
+         OffscreenArrowLayout.Position position = OffscreenArrowLayout.atScreenEdge(
+            screenWidth,
+            screenHeight,
+            relativeYaw,
+            cameraAngles[1],
+            this.module.edgeMarginSetting.getValue(),
+            4.0F
+         );
+         markerX = position.x();
+         markerY = position.y();
+         markerRotation = position.rotationDegrees();
+      } else {
+         double angleRadians = Math.toRadians(relativeYaw);
+         float clampedPitch = Mth.clamp(cameraAngles[1], -MathConstants.NINETY_DEGREES,
+            MathConstants.NINETY_DEGREES);
+         float pitchFraction = Math.abs(clampedPitch) / MathConstants.NINETY_DEGREES;
+         markerX = (float)(screenWidth * MathConstants.HALF + Math.sin(angleRadians) * distance);
+         markerY = (float)(screenHeight * MathConstants.HALF
+            - Math.cos(angleRadians) * (distance * Math.max(pitchFraction, 0.4F)));
+         markerRotation = relativeYaw - MathConstants.NINETY_DEGREES;
+      }
+
       poseStack.pushPose();
       poseStack.translate(markerX, markerY, 0.0F);
-      Axis markerAxis = Axis.ZP;
-      float markerRotation = relativeYaw - MathConstants.NINETY_DEGREES;
-      Quaternionf rotation = markerAxis.rotationDegrees(markerRotation);
-      poseStack.mulPose(rotation);
-
-      int packedColor = color.hashCode();
-      this.drawArrow(poseStack, -4.0F, -4.0F, 8.0F, packedColor);
+      poseStack.mulPose(Axis.ZP.rotationDegrees(markerRotation));
+      this.drawArrow(poseStack, -4.0F, -4.0F, 8.0F, color.hashCode());
       poseStack.popPose();
    }
 
@@ -120,15 +130,19 @@ public final class MarkerTracerRenderer extends TracerRenderer {
 
    @Override
    public void render(PoseStack poseStack, float tickDelta) {
-
-      float[] cameraAngles = getCameraAngles();
       Entity cameraEntity = ClientAccess.schizoMinecraft.getCameraEntity();
-      Vec3 localPosition = ClientAccess.schizoMinecraft.player.getPosition(tickDelta);
+      LocalPlayer localPlayer = ClientAccess.schizoMinecraft.player;
+      ClientLevel level = ClientAccess.schizoMinecraft.level;
+      if (cameraEntity == null || localPlayer == null || level == null) {
+         return;
+      }
+
+      float[] cameraAngles = getCameraAngles(cameraEntity);
+      Vec3 localPosition = localPlayer.getPosition(tickDelta);
       if (cameraEntity != null) {
          MeshDrawContext.getBuffer().begin(
             Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR
          );
-         ClientLevel level = ClientAccess.schizoMinecraft.level;
          Iterator players = level.players().iterator();
 
          while (players.hasNext()) {
@@ -220,9 +234,8 @@ public final class MarkerTracerRenderer extends TracerRenderer {
       }
    }
 
-   private static float[] getCameraAngles() {
-      Entity cameraEntity = ClientAccess.schizoMinecraft.getCameraEntity();
-      if (!cameraEntity.equals(ClientAccess.schizoMinecraft.player)) {
+   private static float[] getCameraAngles(Entity cameraEntity) {
+      if (cameraEntity != ClientAccess.schizoMinecraft.player) {
 
          float[] entityAngles = new float[2];
          float yawTickDelta = RenderUtils.getPartialTick();
