@@ -93,7 +93,7 @@ public class ReplenishModule extends Module {
       }
       if (sourceSlot == -1) return false;
       int count = source.getCount();
-      int selectedSourceSlot = selectedSourceSlot;
+      int selectedSourceSlot = sourceSlot;
       boolean useSwap = count > source.getMaxStackSize() * threshold * 1.5D || count == source.getMaxStackSize();
       InventorySwapGuard.runWithCleanup(
          () -> {
