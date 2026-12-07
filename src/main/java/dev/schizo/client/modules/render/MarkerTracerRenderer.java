@@ -81,10 +81,13 @@ public final class MarkerTracerRenderer extends TracerRenderer {
       }
 
       poseStack.pushPose();
-      poseStack.translate(markerX, markerY, 0.0F);
-      poseStack.mulPose(Axis.ZP.rotationDegrees(markerRotation));
-      this.drawArrow(poseStack, -4.0F, -4.0F, 8.0F, color.hashCode());
-      poseStack.popPose();
+      try {
+         poseStack.translate(markerX, markerY, 0.0F);
+         poseStack.mulPose(Axis.ZP.rotationDegrees(markerRotation));
+         this.drawArrow(poseStack, -4.0F, -4.0F, 8.0F, color.hashCode());
+      } finally {
+         poseStack.popPose();
+      }
    }
 
    private void drawArrow(
@@ -191,23 +194,23 @@ public final class MarkerTracerRenderer extends TracerRenderer {
 
                   if (!capturedShadowSetting.isAtMinimum()) {
                      poseStack.pushPose();
-                     float shadowValue = (this.module.shadowSetting.getValue()).intValue();
+                     try {
+                        float shadowValue = this.module.shadowSetting.getValue().intValue();
+                        float shadowOffset = shadowValue * 0.5F;
+                        poseStack.translate(shadowOffset, shadowOffset, 0.0F);
+                        float configuredShadowRadius = this.module.distanceSetting.getValue();
+                        float scaledShadowHeight = ClientAccess.schizoMinecraft.getWindow().getGuiScaledHeight();
+                        Minecraft shadowWidthClient = ClientAccess.schizoMinecraft;
+                        Window shadowWidthWindow = shadowWidthClient.getWindow();
+                        float scaledShadowWidth = shadowWidthWindow.getGuiScaledWidth();
 
-                     float shadowOffset = shadowValue * 0.5F;
-                     poseStack.translate(shadowOffset, shadowOffset, 0.0F);
-                     float configuredShadowRadius = (this.module.distanceSetting.getValue());
-                     float scaledShadowHeight = (ClientAccess.schizoMinecraft.getWindow()).getGuiScaledHeight();
-                     Minecraft shadowWidthClient = ClientAccess.schizoMinecraft;
-                     Window shadowWidthWindow = shadowWidthClient.getWindow();
-                     float scaledShadowWidth = shadowWidthWindow.getGuiScaledWidth();
-
-                     Color shadowColor = ColorUtils.darken(
-                        color, 0.25F
-                     );
-                     this.drawMarker(
-                        poseStack, targetYaw, configuredShadowRadius, scaledShadowHeight, scaledShadowWidth, cameraAngles, shadowColor
-                     );
-                     poseStack.popPose();
+                        Color shadowColor = ColorUtils.darken(color, 0.25F);
+                        this.drawMarker(
+                           poseStack, targetYaw, configuredShadowRadius, scaledShadowHeight, scaledShadowWidth, cameraAngles, shadowColor
+                        );
+                     } finally {
+                        poseStack.popPose();
+                     }
                   }
 
                   Setting<Float> distanceSetting = this.module.distanceSetting;
