@@ -110,6 +110,10 @@ public final class ResourceTrackerModule extends HudWidgetModule {
             font.drawWithShadow(poses, countText, countX, rowY + 4.0F, countColor);
             rowY += ROW_HEIGHT;
          }
+         GuiDrawUtils.flush();
+         if (renderedItem) {
+            RenderUtils.INSTANCE.flushEntities();
+         }
       } catch (RuntimeException | Error failure) {
          try {
             GuiDrawUtils.flush();
@@ -128,11 +132,6 @@ public final class ResourceTrackerModule extends HudWidgetModule {
             }
          }
          throw failure;
-      }
-
-      GuiDrawUtils.flush();
-      if (renderedItem) {
-         RenderUtils.INSTANCE.flushEntities();
       }
    }
 
