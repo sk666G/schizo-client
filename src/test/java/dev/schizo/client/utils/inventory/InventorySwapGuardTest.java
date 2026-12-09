@@ -57,6 +57,26 @@ class InventorySwapGuardTest {
    }
 
    @Test
+   void cleanupRunsWhenSetupMutatesStateAndThenFails() {
+      boolean[] clickBatching = {false};
+      IllegalStateException expected = new IllegalStateException("inventory click failed");
+
+      IllegalStateException actual = assertThrows(
+         IllegalStateException.class,
+         () -> InventorySwapGuard.runWithCleanup(
+            () -> {
+               clickBatching[0] = true;
+               throw expected;
+            },
+            () -> clickBatching[0] = false
+         )
+      );
+
+      assertSame(expected, actual);
+      assertFalse(clickBatching[0]);
+   }
+
+   @Test
    void propagatesCursorRestoreFailureAfterSuccessfulClicks() {
       IllegalArgumentException expected = new IllegalArgumentException("cursor restore failed");
 

@@ -27,6 +27,7 @@ import dev.schizo.client.utils.chat.ChatUtils;
 import dev.schizo.client.settings.SettingLabelCondition;
 import dev.schizo.client.utils.entity.PlayerStateUtils;
 import dev.schizo.client.utils.inventory.InventoryUtils;
+import dev.schizo.client.utils.inventory.InventorySwapGuard;
 import dev.schizo.client.utils.world.WorldUtils;
 import dev.schizo.client.managers.ModuleRegistry;
 import dev.schizo.client.modules.Module;
@@ -275,38 +276,49 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
       DataComponentType targetFoodComponent = DataComponents.FOOD;
       if (targetSlotStack.has(targetFoodComponent) && !this.tickAllowsSwap) return;
 
-      this.beginInventorySwap();
-      if (!carriedStackBeforeSwap.isEmpty()) {
-         if (!InventoryUtils.isInventoryFull()) {
-            Item emptyItem = Items.AIR;
-            int emptyContainerSlot = InventoryUtils.findMenuSlot(emptyItem);
-            ClickType pickupClick = ClickType.PICKUP;
-            InventoryUtils.clickSlot(emptyContainerSlot, 0, pickupClick);
-         }
-      }
+      int selectedContainerSlot = chosenContainerSlot;
+      boolean[] swapCompleted = {false};
+      InventorySwapGuard.runWithCleanup(
+         () -> {
+            this.beginInventorySwap();
+            if (!carriedStackBeforeSwap.isEmpty()) {
+               if (!InventoryUtils.isInventoryFull()) {
+                  Item emptyItem = Items.AIR;
+                  int emptyContainerSlot = InventoryUtils.findMenuSlot(emptyItem);
+                  ClickType pickupClick = ClickType.PICKUP;
+                  InventoryUtils.clickSlot(emptyContainerSlot, 0, pickupClick);
+               }
+            }
 
-      Boolean directSwapEnabled = this.directSwapSetting.getValue();
-      boolean useDirectSwap = false;
-      if (directSwapEnabled) {
-         ItemStack carriedStackForDirectSwap = InventoryUtils.getCarriedStack();
-         useDirectSwap = carriedStackForDirectSwap.isEmpty();
-      }
-      if (useDirectSwap) {
-         this.previousSwapSlot = chosenContainerSlot;
-         MultiPlayerGameMode swapGameMode = ClientAccess.schizoMinecraft.gameMode;
-         ClickType swapClick = ClickType.SWAP;
-         LocalPlayer swapPlayer = ClientAccess.schizoMinecraft.player;
-         swapGameMode.handleInventoryMouseClick(containerId, chosenContainerSlot, 40, swapClick, swapPlayer);
+            Boolean directSwapEnabled = this.directSwapSetting.getValue();
+            boolean useDirectSwap = false;
+            if (directSwapEnabled) {
+               ItemStack carriedStackForDirectSwap = InventoryUtils.getCarriedStack();
+               useDirectSwap = carriedStackForDirectSwap.isEmpty();
+            }
+            if (useDirectSwap) {
+               MultiPlayerGameMode swapGameMode = ClientAccess.schizoMinecraft.gameMode;
+               ClickType swapClick = ClickType.SWAP;
+               LocalPlayer swapPlayer = ClientAccess.schizoMinecraft.player;
+               swapGameMode.handleInventoryMouseClick(containerId, selectedContainerSlot, 40, swapClick, swapPlayer);
+               this.previousSwapSlot = selectedContainerSlot;
+               this.swapDelayTimer.reset();
+               swapCompleted[0] = true;
+            } else if (this.swapSlotToOffhand(selectedContainerSlot)) {
+               this.previousSwapSlot = selectedContainerSlot;
+               swapCompleted[0] = true;
+            }
 
-         this.swapDelayTimer.reset();
-      } else {
-         this.swapSlotToOffhand(chosenContainerSlot);
-         this.previousSwapSlot = chosenContainerSlot;
+            if (swapCompleted[0]) {
+               this.previousMenuClass = menuClass;
+               RECENT_SWAP_TIMER.reset();
+            }
+         },
+         this::endInventorySwap
+      );
+      if (!swapCompleted[0]) {
+         return;
       }
-      this.previousMenuClass = menuClass;
-
-      RECENT_SWAP_TIMER.reset();
-      this.endInventorySwap();
       KeyMapping useKey = ClientAccess.schizoMinecraft.options.keyUse;
       if (KeyUtils.isPhysicallyDown(useKey)) {
          DataComponentType swapFoodComponent = DataComponents.FOOD;
@@ -330,17 +342,18 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
          && ClientAccess.schizoMinecraft.player.inventoryMenu == ClientAccess.schizoMinecraft.player.containerMenu
          && !(ClientAccess.schizoMinecraft.screen instanceof ContainerScreen);
    }
-   private void swapSlotToOffhand(int containerSlot) {
-      ElapsedTimer delayTimer = this.swapDelayTimer;
-
-      long delayMillis = (this.delaySetting.getValue()).intValue();
-      if (!delayTimer.hasElapsed(delayMillis)) return;
+   private boolean swapSlotToOffhand(int containerSlot) {
+      long delayMillis = this.delaySetting.getValue().intValue();
+      if (!this.swapDelayTimer.hasElapsed(delayMillis)) {
+         return false;
+      }
       NonNullList menuSlots = ClientAccess.schizoMinecraft.player.containerMenu.slots;
-      int menuSlotCount = menuSlots.size();
-      if (menuSlotCount <= 45) return;
+      if (menuSlots.size() <= 45) {
+         return false;
+      }
       InventoryUtils.swapSlotsWithPickup(containerSlot, 45);
-
       this.swapDelayTimer.reset();
+      return true;
    }
    private static boolean shouldUseStrictTick() {
       if (RotationManager.isSilentRotationMode()) return false;
