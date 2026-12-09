@@ -62,123 +62,123 @@ jobs:
           ls -lh "$RUNNER_TEMP/grim-assets-cache/"*
 
       - name: Upload Minecraft asset-cache part 00
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '00')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-00
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-00
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 01
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '01')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-01
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-01
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 02
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '02')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-02
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-02
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 03
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '03')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-03
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-03
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 04
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '04')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-04
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-04
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 05
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '05')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-05
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-05
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 06
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '06')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-06
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-06
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 07
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '07')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-07
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-07
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 08
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '08')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-08
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-08
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 09
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '09')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-09
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-09
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 10
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '10')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-10
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-10
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 11
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '11')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-11
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-11
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 12
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '12')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-12
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-12
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 13
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '13')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-13
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-13
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft asset-cache part 14
-        if: ${{ hashFiles(format('{0}/grim-assets-cache/assets.part-{1}', runner.temp, '14')) != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: grim-minecraft-assets-14
           path: ${{ runner.temp }}/grim-assets-cache/assets.part-14
+          if-no-files-found: ignore
           retention-days: 1
 
       - name: Upload Minecraft assets checksum
@@ -186,4 +186,5 @@ jobs:
         with:
           name: grim-minecraft-assets-checksum
           path: ${{ runner.temp }}/grim-assets-cache/assets.sha256
+          if-no-files-found: ignore
           retention-days: 1
