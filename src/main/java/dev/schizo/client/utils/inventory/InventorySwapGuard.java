@@ -10,6 +10,7 @@
 package dev.schizo.client.utils.inventory;
 
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /** Provides exception-safe cleanup for inventory actions and temporary swaps. */
 public final class InventorySwapGuard {
@@ -17,13 +18,45 @@ public final class InventorySwapGuard {
    }
 
    static void run(Runnable swapIn, Runnable action, Runnable swapBack) {
+      run(swapIn, action, swapBack, () -> false);
+   }
+
+   static void run(
+      Runnable swapIn,
+      Runnable action,
+      Runnable swapBack,
+      BooleanSupplier swapAppliedAfterFailure
+   ) {
       Objects.requireNonNull(swapIn, "swapIn");
       Objects.requireNonNull(action, "action");
       Objects.requireNonNull(swapBack, "swapBack");
+      Objects.requireNonNull(swapAppliedAfterFailure, "swapAppliedAfterFailure");
 
-      // A failed swap-in may not have changed inventory state, so only restore
-      // after the swap-in operation returns successfully.
-      swapIn.run();
+      try {
+         swapIn.run();
+      } catch (RuntimeException | Error swapFailure) {
+         boolean swapApplied;
+         try {
+            swapApplied = swapAppliedAfterFailure.getAsBoolean();
+         } catch (RuntimeException | Error inspectionFailure) {
+            if (inspectionFailure != swapFailure) {
+               swapFailure.addSuppressed(inspectionFailure);
+            }
+            throw swapFailure;
+         }
+
+         if (swapApplied) {
+            try {
+               swapBack.run();
+            } catch (RuntimeException | Error restoreFailure) {
+               if (restoreFailure != swapFailure) {
+                  swapFailure.addSuppressed(restoreFailure);
+               }
+            }
+         }
+         throw swapFailure;
+      }
+
       try {
          action.run();
       } catch (RuntimeException | Error actionFailure) {
