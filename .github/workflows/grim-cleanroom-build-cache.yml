@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - codex/grim-cleanroom-build-cache-20261209
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
