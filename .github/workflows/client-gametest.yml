@@ -6,7 +6,7 @@ on:
   push:
     # Feature-branch pushes must run the client GameTest job instead of creating
     # a failed zero-job check on the PR head commit.
-    branches: [zio-rebuild-v7, 'lunyx/runtime-*', 'lunyx/final-*', lunyx/studio-final-gui-completion-v1, 'codex/*', schizo-agent/converged-integration-20261204, 'schizo-agent/*']
+    branches: [zio-rebuild-v7, 'lunyx/runtime-*', 'lunyx/final-*', lunyx/studio-final-gui-completion-v1, codex/genesis-ii-client-completion, schizo-agent/converged-integration-20261204, 'schizo-agent/*']
   pull_request:
     branches: ['schizo-agent/*-integration-20261204']
   workflow_dispatch:
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      SCHIZO_STABILITY_SMOKE: ${{ (github.ref == 'refs/heads/codex/genesis-ii-client-completion' || startsWith(github.ref, 'refs/heads/lunyx/final-') || (github.event_name == 'pull_request' && (github.base_ref == 'schizo-agent/motion-integration-20261204' || startsWith(github.base_ref, 'schizo-agent/stability-') || startsWith(github.base_ref, 'schizo-agent/settings-input-') || startsWith(github.base_ref, 'schizo-agent/input-') || startsWith(github.base_ref, 'schizo-agent/hud-') || startsWith(github.base_ref, 'schizo-agent/waypoint-') || startsWith(github.base_ref, 'schizo-agent/typography-'))) && '1' || '0' }}
+      SCHIZO_STABILITY_SMOKE: ${{ (github.ref == 'refs/heads/codex/genesis-ii-client-completion' || startsWith(github.ref, 'refs/heads/lunyx/final-') || (github.event_name == 'pull_request' && (github.base_ref == 'schizo-agent/motion-integration-20261204' || startsWith(github.base_ref, 'schizo-agent/stability-') || startsWith(github.base_ref, 'schizo-agent/settings-input-') || startsWith(github.base_ref, 'schizo-agent/input-') || startsWith(github.base_ref, 'schizo-agent/hud-') || startsWith(github.base_ref, 'schizo-agent/waypoint-') || startsWith(github.base_ref, 'schizo-agent/typography-')))) && '1' || '0' }}
       SCHIZO_FONT_DIAGNOSTIC: ${{ (github.ref == 'refs/heads/codex/genesis-ii-client-completion' || startsWith(github.ref, 'refs/heads/lunyx/final-') || (github.event_name == 'pull_request' && (github.base_ref == 'schizo-agent/waypoint-performance-integration-20261204' || startsWith(github.base_ref, 'schizo-agent/typography-'))) ) && '1' || '0' }}
       SCHIZO_PRISM_DISPLAY_MATRIX: ${{ (github.event_name == 'pull_request' && (github.base_ref == 'schizo-agent/waypoint-performance-integration-20261204' || startsWith(github.base_ref, 'schizo-agent/typography-'))) && '1' || '0' }}
     steps:
