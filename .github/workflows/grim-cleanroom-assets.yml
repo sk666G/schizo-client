@@ -1,4 +1,4 @@
-name: Grim Cleanroom Minecraft assets staging
+name: Grim Cleanroom Minecraft assets staging — chunk upload
 
 on:
   push:
