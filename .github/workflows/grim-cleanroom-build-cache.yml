@@ -59,6 +59,9 @@ jobs:
             -C "$JAVA_HOME_25_X64" .
           split -b 40000000 -d -a 2 "$RUNNER_TEMP/grim-cleanroom-cache/gradle-home.tar.gz" "$RUNNER_TEMP/grim-cleanroom-cache/gradle-home.part-"
           split -b 40000000 -d -a 2 "$RUNNER_TEMP/grim-cleanroom-cache/jdk25.tar.gz" "$RUNNER_TEMP/grim-cleanroom-cache/jdk25.part-"
+          sha256sum "$RUNNER_TEMP/grim-cleanroom-cache/gradle-home.tar.gz" "$RUNNER_TEMP/grim-cleanroom-cache/jdk25.tar.gz" > "$RUNNER_TEMP/grim-cleanroom-cache/checksums.txt"
+          test -f "$RUNNER_TEMP/grim-cleanroom-cache/gradle-home.part-12"
+          test -f "$RUNNER_TEMP/grim-cleanroom-cache/jdk25.part-03"
           ls -lh "$RUNNER_TEMP/grim-cleanroom-cache/"*.part-*
 
       - name: Upload Gradle cache part 00
@@ -145,6 +148,13 @@ jobs:
           path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-11
           retention-days: 1
 
+      - name: Upload Gradle cache part 12
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-12
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-12
+          retention-days: 1
+
       - name: Upload Java 25 part 00
         uses: actions/upload-artifact@v4
         with:
@@ -171,4 +181,11 @@ jobs:
         with:
           name: grim-jdk25-03
           path: ${{ runner.temp }}/grim-cleanroom-cache/jdk25.part-03
+          retention-days: 1
+
+      - name: Upload cache checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-cleanroom-cache-checksums
+          path: ${{ runner.temp }}/grim-cleanroom-cache/checksums.txt
           retention-days: 1
