@@ -47,7 +47,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon clean build
 
-      - name: Package Gradle user home and Java 25 runtime
+      - name: Package and split Gradle user home and Java 25 runtime
         if: success()
         run: |
           set -euo pipefail
@@ -57,13 +57,118 @@ jobs:
             -C "$HOME/.gradle" wrapper/dists caches
           tar -czf "$RUNNER_TEMP/grim-cleanroom-cache/jdk25.tar.gz" \
             -C "$JAVA_HOME_25_X64" .
-          du -sh "$HOME/.gradle" "$RUNNER_TEMP/grim-cleanroom-cache/"*
+          split -b 40000000 -d -a 2 "$RUNNER_TEMP/grim-cleanroom-cache/gradle-home.tar.gz" "$RUNNER_TEMP/grim-cleanroom-cache/gradle-home.part-"
+          split -b 40000000 -d -a 2 "$RUNNER_TEMP/grim-cleanroom-cache/jdk25.tar.gz" "$RUNNER_TEMP/grim-cleanroom-cache/jdk25.part-"
+          ls -lh "$RUNNER_TEMP/grim-cleanroom-cache/"*.part-*
 
-      - name: Upload offline build toolchain
-        if: success()
+      - name: Upload Gradle cache part 00
         uses: actions/upload-artifact@v4
         with:
-          name: grim-cleanroom-offline-build-toolchain
-          path: ${{ runner.temp }}/grim-cleanroom-cache/
-          if-no-files-found: error
+          name: grim-gradle-cache-00
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-00
+          retention-days: 1
+
+      - name: Upload Gradle cache part 01
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-01
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-01
+          retention-days: 1
+
+      - name: Upload Gradle cache part 02
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-02
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-02
+          retention-days: 1
+
+      - name: Upload Gradle cache part 03
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-03
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-03
+          retention-days: 1
+
+      - name: Upload Gradle cache part 04
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-04
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-04
+          retention-days: 1
+
+      - name: Upload Gradle cache part 05
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-05
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-05
+          retention-days: 1
+
+      - name: Upload Gradle cache part 06
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-06
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-06
+          retention-days: 1
+
+      - name: Upload Gradle cache part 07
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-07
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-07
+          retention-days: 1
+
+      - name: Upload Gradle cache part 08
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-08
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-08
+          retention-days: 1
+
+      - name: Upload Gradle cache part 09
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-09
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-09
+          retention-days: 1
+
+      - name: Upload Gradle cache part 10
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-10
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-10
+          retention-days: 1
+
+      - name: Upload Gradle cache part 11
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-gradle-cache-11
+          path: ${{ runner.temp }}/grim-cleanroom-cache/gradle-home.part-11
+          retention-days: 1
+
+      - name: Upload Java 25 part 00
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-jdk25-00
+          path: ${{ runner.temp }}/grim-cleanroom-cache/jdk25.part-00
+          retention-days: 1
+
+      - name: Upload Java 25 part 01
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-jdk25-01
+          path: ${{ runner.temp }}/grim-cleanroom-cache/jdk25.part-01
+          retention-days: 1
+
+      - name: Upload Java 25 part 02
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-jdk25-02
+          path: ${{ runner.temp }}/grim-cleanroom-cache/jdk25.part-02
+          retention-days: 1
+
+      - name: Upload Java 25 part 03
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-jdk25-03
+          path: ${{ runner.temp }}/grim-cleanroom-cache/jdk25.part-03
           retention-days: 1
