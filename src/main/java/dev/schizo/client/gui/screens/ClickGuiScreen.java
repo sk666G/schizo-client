@@ -1,3 +1,4 @@
+// Java 21 | Minecraft 1.21.11 Fabric client | Schizo
 /*
  * ─────────────────────────────────────────────
  * Licensed under the MIT License.
@@ -517,7 +518,7 @@ public class ClickGuiScreen extends ClientScreen implements ClientAccess {
       this.syncSearchViewport();
    }
 
-   /** Utilities remain available by Ctrl+1 through Ctrl+6, not permanent chrome. */
+   /** Utilities remain available by Ctrl+1 through Ctrl+5, not permanent chrome. */
    public void openUtility(int tool) {
       this.setEditingSetting(null);
       this.reset();
@@ -526,8 +527,7 @@ public class ClickGuiScreen extends ClientScreen implements ClientAccess {
          case 1 -> this.openStudioChild(new PerformanceCenterScreen());
          case 2 -> ClientAccess.schizoMinecraft.setScreen(new ExpeditionScreen(this, 2));
          case 3 -> ClientAccess.schizoMinecraft.setScreen(new HealthCenterScreen(this));
-         case 4 -> ClientAccess.schizoMinecraft.setScreen(new ThemeStudioScreen(this));
-         case 5 -> ClientAccess.schizoMinecraft.setScreen(new QuickAccessScreen(this));
+         case 4 -> ClientAccess.schizoMinecraft.setScreen(new QuickAccessScreen(this));
          default -> throw new IllegalArgumentException("Invalid utility");
       }
    }
@@ -779,7 +779,7 @@ public class ClickGuiScreen extends ClientScreen implements ClientAccess {
             this.openSearch();
             return true;
          }
-         if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_6) {
+         if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_5) {
             this.discreteKeys.hold(key);
             this.openUtility(key - GLFW.GLFW_KEY_1);
             return true;
@@ -816,7 +816,7 @@ public class ClickGuiScreen extends ClientScreen implements ClientAccess {
    }
 
    private static String floatingId(Panel panel) {
-      return panel instanceof ModuleCategoryPanel category ? category.category.name() : "GAME";
+      return panel instanceof ModuleCategoryPanel category ? category.category.name() : panel.getName();
    }
 
    private double positionSpanX(Panel panel) {

@@ -57,6 +57,26 @@ class InventorySwapGuardTest {
    }
 
    @Test
+   void cleanupRunsWhenSetupMutatesStateAndThenFails() {
+      boolean[] clickBatching = {false};
+      IllegalStateException expected = new IllegalStateException("inventory click failed");
+
+      IllegalStateException actual = assertThrows(
+         IllegalStateException.class,
+         () -> InventorySwapGuard.runWithCleanup(
+            () -> {
+               clickBatching[0] = true;
+               throw expected;
+            },
+            () -> clickBatching[0] = false
+         )
+      );
+
+      assertSame(expected, actual);
+      assertFalse(clickBatching[0]);
+   }
+
+   @Test
    void propagatesCursorRestoreFailureAfterSuccessfulClicks() {
       IllegalArgumentException expected = new IllegalArgumentException("cursor restore failed");
 
@@ -122,6 +142,66 @@ class InventorySwapGuardTest {
 
       assertSame(actionFailure, actual);
       assertArrayEquals(new Throwable[]{restoreFailure}, actual.getSuppressed());
+   }
+
+   @Test
+   void restoresWhenSwapInPartiallyMutatesThenThrows() {
+      boolean[] swapped = {false};
+      IllegalStateException expected = new IllegalStateException("swap sync failed");
+
+      IllegalStateException actual = assertThrows(
+         IllegalStateException.class,
+         () -> InventorySwapGuard.run(
+            () -> {
+               swapped[0] = true;
+               throw expected;
+            },
+            () -> fail("action must not run"),
+            () -> swapped[0] = false,
+            () -> swapped[0]
+         )
+      );
+
+      assertSame(expected, actual);
+      assertFalse(swapped[0]);
+   }
+
+   @Test
+   void doesNotRestoreWhenFailedSwapInDidNotMutateState() {
+      List<String> calls = new ArrayList<>();
+      IllegalStateException expected = new IllegalStateException("swap failed");
+
+      IllegalStateException actual = assertThrows(
+         IllegalStateException.class,
+         () -> InventorySwapGuard.run(
+            () -> { throw expected; },
+            () -> fail("action must not run"),
+            () -> calls.add("swap-back"),
+            () -> false
+         )
+      );
+
+      assertSame(expected, actual);
+      assertTrue(calls.isEmpty());
+   }
+
+   @Test
+   void suppressesRollbackFailureAfterPartialSwapInFailure() {
+      IllegalStateException swapFailure = new IllegalStateException("swap failed");
+      IllegalArgumentException rollbackFailure = new IllegalArgumentException("rollback failed");
+
+      IllegalStateException actual = assertThrows(
+         IllegalStateException.class,
+         () -> InventorySwapGuard.run(
+            () -> { throw swapFailure; },
+            () -> fail("action must not run"),
+            () -> { throw rollbackFailure; },
+            () -> true
+         )
+      );
+
+      assertSame(swapFailure, actual);
+      assertArrayEquals(new Throwable[]{rollbackFailure}, actual.getSuppressed());
    }
 
    @Test

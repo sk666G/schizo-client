@@ -34,6 +34,8 @@ jobs:
 
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
 
       - name: Ensure Gradle wrapper is executable
         run: chmod +x ./gradlew
@@ -110,7 +112,7 @@ jobs:
             python3 - "$run_dir/screenshots" "$pass" <<'PY'
           import pathlib, struct, sys
           root = pathlib.Path(sys.argv[1])
-          names = ["schizo-clickgui","schizo-studio-controls","schizo-health-center","schizo-command-palette","schizo-performance-center","schizo-hud-editor","schizo-expedition-discoveries","schizo-expedition-travel","schizo-expedition-profiles","schizo-expedition-compatibility","schizo-hud-layout-preview","schizo-hud-editor-reconnect"]
+          names = ["schizo-clickgui","schizo-ui-controls","schizo-health-center","schizo-quick-access","schizo-command-palette","schizo-performance-center","schizo-hud-editor","schizo-expedition-discoveries","schizo-expedition-travel","schizo-expedition-profiles","schizo-expedition-compatibility","schizo-hud-layout-preview","schizo-hud-editor-reconnect"]
           if sys.argv[2] == "2":
               names.append("schizo-clickgui-restored-layout")
           for name in names:

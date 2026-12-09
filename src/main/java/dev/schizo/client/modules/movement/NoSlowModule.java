@@ -1,3 +1,4 @@
+// Java 21 | Minecraft 1.21.11 Fabric client | Schizo
 /*
  * ─────────────────────────────────────────────
  * Licensed under the MIT License.
@@ -26,8 +27,6 @@ import dev.schizo.client.events.LocalPlayerAiStepEvent;
 import dev.schizo.client.events.LocalPlayerPreTickEvent;
 import dev.schizo.client.events.MultiPlayerGameModeHandleInventoryMouseClickEvent;
 import dev.schizo.client.events.MultiPlayerGameModeUseItemOnEvent;
-import dev.schizo.client.gui.panels.Panel;
-import dev.schizo.client.gui.panels.GamePanel;
 import dev.schizo.client.gui.screens.ClickGuiScreen;
 import dev.schizo.client.gui.screens.HudEditorScreen;
 import dev.schizo.client.utils.InterpolatedFloat;
@@ -47,7 +46,6 @@ import dev.schizo.client.settings.EnumSetting;
 import dev.schizo.client.settings.Setting;
 import dev.schizo.client.settings.options.NoSlowModeChoice;
 import dev.schizo.client.settings.options.NoSlowStrictInventoryChoice;
-import java.util.Iterator;
 import java.util.function.Predicate;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractCommandBlockEditScreen;
@@ -218,15 +216,6 @@ public class NoSlowModule extends Module {
 
     public boolean isGuiMoveAllowed() {
         if (ClientAccess.schizoMinecraft.screen instanceof ClickGuiScreen) {
-            Iterator<Panel> iterator = ClientContext.getClickGui().getPanels().iterator();
-            while (iterator.hasNext()) {
-                Panel panel = iterator.next();
-                if (panel instanceof GamePanel) {
-                    if (panel.isFullyExpanded()) {
-                        return false;
-                    }
-                }
-            }
             if (ClientContext.getClickGui().searchBox.isFocused()) {
                 return false;
             }

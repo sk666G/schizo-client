@@ -580,7 +580,7 @@ public final class SchizoClientGameTest implements FabricClientGameTest {
          context.runOnClient(minecraft -> {
             ClickGuiScreen studio = (ClickGuiScreen)minecraft.screen;
             if (studio.getSelectedPanelName().isBlank() || studio.getPanels().size() < 7) {
-               throw new IllegalStateException("Studio categories are unavailable");
+               throw new IllegalStateException("ClickGUI categories are unavailable");
             }
             if (studio.getPanels().stream().anyMatch(p -> p.isDocked())) {
                throw new IllegalStateException("ClickGUI must use floating category panels");
@@ -639,11 +639,11 @@ public final class SchizoClientGameTest implements FabricClientGameTest {
             studio.mouseClicked(searchClick, false);
             studio.mouseReleased(searchClick);
             if (!studio.getSearchBox().isFocused()) {
-               throw new IllegalStateException("Studio search did not focus on click");
+               throw new IllegalStateException("ClickGUI search did not focus on click");
             }
             studio.getSearchBox().setValue("Crosshair");
             if (!"Render".equalsIgnoreCase(studio.getSelectedPanelName())) {
-               throw new IllegalStateException("Studio search failed to select the matching category");
+               throw new IllegalStateException("ClickGUI search failed to select the matching category");
             }
             // Event modifiers are authoritative even for queued/synthetic mouse input.
             var search = studio.getSearchBox();
@@ -755,7 +755,7 @@ public final class SchizoClientGameTest implements FabricClientGameTest {
          });
          context.waitTicks(10);
          awaitClientScreenEntry(context);
-         context.takeScreenshot("schizo-studio-controls");
+         context.takeScreenshot("schizo-ui-controls");
          context.runOnClient(minecraft -> {
             ClickGuiScreen studio = (ClickGuiScreen)minecraft.screen;
             var panel = studio.getPanels().stream()
@@ -800,7 +800,7 @@ public final class SchizoClientGameTest implements FabricClientGameTest {
             filter.setValue("");
          });
          context.waitTicks(8);
-         context.takeScreenshot("schizo-studio-inspector");
+         context.takeScreenshot("schizo-module-inspector");
          context.runOnClient(minecraft -> clickButton(minecraft.screen, "Back"));
          context.waitForScreen(ClickGuiScreen.class);
          context.waitTicks(3);
@@ -808,69 +808,19 @@ public final class SchizoClientGameTest implements FabricClientGameTest {
          context.waitTicks(2);
          // Exercise the actual dock buttons and return path, rather than creating destinations directly.
          Class<?>[] destinations = {HudEditorScreen.class, PerformanceCenterScreen.class,
-            ExpeditionScreen.class, HealthCenterScreen.class, dev.schizo.client.gui.screens.ThemeStudioScreen.class,
-            dev.schizo.client.gui.screens.QuickAccessScreen.class};
+            ExpeditionScreen.class, HealthCenterScreen.class, dev.schizo.client.gui.screens.QuickAccessScreen.class};
          for (int index = 0; index < destinations.length; index++) {
             final int tool = index;
             context.runOnClient(minecraft -> {
                ClickGuiScreen studio = (ClickGuiScreen)minecraft.screen;
                studio.openUtility(tool);
                if (!destinations[tool].isInstance(minecraft.screen)) {
-                  throw new IllegalStateException("Studio tool failed to open: " + tool);
+                  throw new IllegalStateException("ClickGUI utility failed to open: " + tool);
                }
             });
             context.waitTicks(3);
             if (tool == 3) context.takeScreenshot("schizo-health-center");
-            if (tool == 4) {
-               context.runOnClient(minecraft -> {
-                  var ui = dev.schizo.client.modules.client.UIModule.INSTANCE;
-                  var before = ui.snapshotPalette();
-                  var choice = ui.paletteSetting.getValue();
-                  Screen themeStudio = minecraft.screen;
-                  // Choose a distinct preset regardless of the currently committed choice.
-                  clickButton(themeStudio, choice == UIModule.PaletteChoice.MIDNIGHT ? "Schizo" : "Midnight");
-                  assertButtonActive(themeStudio, "Apply palette", true);
-                  assertButtonActive(themeStudio, "Undo", true);
-                  clickButton(themeStudio, "Test switch");
-                  if (!before.equals(ui.snapshotPalette()) || choice != ui.paletteSetting.getValue()) {
-                     throw new IllegalStateException("Theme preview mutated live settings");
-                  }
-                  clickButton(themeStudio, "Reload current");
-                  assertCleanThemePreview(themeStudio);
-                  if (!before.equals(ui.snapshotPalette()) || choice != ui.paletteSetting.getValue()) {
-                     throw new IllegalStateException("Discarding preview mutated live settings");
-                  }
-                  clickButton(minecraft.screen, "Edit colors");
-                  net.minecraft.client.gui.components.EditBox accent = null;
-                  for (var child : minecraft.screen.children()) {
-                     if (child instanceof net.minecraft.client.gui.components.EditBox box
-                        && box.getMessage().getString().equals("Accent")) accent = box;
-                  }
-                  if (accent == null) throw new IllegalStateException("Custom accent input missing");
-                  accent.setValue("#123");
-                  boolean invalidDisabled = false;
-                  for (var child : minecraft.screen.children()) {
-                     if (child instanceof Button button && button.getMessage().getString().equals("Preview colors"))
-                        invalidDisabled = !button.active;
-                  }
-                  if (!invalidDisabled) throw new IllegalStateException("Invalid hex must disable preview");
-                  accent.setValue(before.accent().getRGB() == 0xffff9900 ? "#3366CCFF" : "#FF9900FF");
-                  assertButtonActive(minecraft.screen, "Preview colors", true);
-                  clickButton(minecraft.screen, "Preview colors");
-                  if (minecraft.screen != themeStudio) {
-                     throw new IllegalStateException("Custom preview did not return to its owning Theme Studio");
-                  }
-                  assertButtonActive(themeStudio, "Undo", true);
-                  if (!before.equals(ui.snapshotPalette()) || choice != ui.paletteSetting.getValue())
-                     throw new IllegalStateException("Custom preview mutated live settings");
-                  clickButton(themeStudio, "Reload current");
-                  assertCleanThemePreview(themeStudio);
-                  if (!before.equals(ui.snapshotPalette()) || choice != ui.paletteSetting.getValue())
-                     throw new IllegalStateException("Custom discard mutated live settings");
-               });
-               context.waitTicks(2);
-               context.takeScreenshot("schizo-theme-studio");
-            }
+            if (tool == 4) context.takeScreenshot("schizo-quick-access");
             context.runOnClient(minecraft -> {
                if (minecraft.screen instanceof dev.schizo.client.gui.screens.ClientScreen child) {
                   child.closeWithTransition();
@@ -1545,12 +1495,6 @@ public final class SchizoClientGameTest implements FabricClientGameTest {
          }
       }
       throw new IllegalStateException("Missing button: " + label + " on " + screen.getClass().getSimpleName());
-   }
-
-   private static void assertCleanThemePreview(Screen screen) {
-      assertButtonActive(screen, "Apply palette", false);
-      assertButtonActive(screen, "Undo", false);
-      assertButtonActive(screen, "Redo", false);
    }
 
    private static void clickButton(Screen screen, String label) {

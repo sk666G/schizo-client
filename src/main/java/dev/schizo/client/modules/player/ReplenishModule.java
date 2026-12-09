@@ -18,6 +18,7 @@ import dev.schizo.client.events.LocalPlayerTickEvent;
 import dev.schizo.client.utils.movement.MovementPhysics;
 import dev.schizo.client.utils.ElapsedTimer;
 import dev.schizo.client.utils.inventory.InventoryUtils;
+import dev.schizo.client.utils.inventory.InventorySwapGuard;
 import dev.schizo.client.managers.ModuleRegistry;
 import dev.schizo.client.modules.Module;
 import dev.schizo.client.modules.ModuleCategory;
@@ -92,23 +93,25 @@ public class ReplenishModule extends Module {
       }
       if (sourceSlot == -1) return false;
       int count = source.getCount();
+      int selectedSourceSlot = sourceSlot;
       boolean useSwap = count > source.getMaxStackSize() * threshold * 1.5D || count == source.getMaxStackSize();
-      ClientContext.inventoryStateManager.setClickBatching(true);
-      try {
-         if (this.sortSetting.getValue() && count != 1 && target.getMaxStackSize() - target.getCount() > count) {
-            InventoryUtils.clickSlot(sourceSlot, 0, ClickType.PICKUP);
-            InventoryUtils.clickSlot(sourceSlot, 1, ClickType.PICKUP);
-            InventoryUtils.clickSlot(InventoryUtils.toMenuSlot(hotbarSlot), 0, ClickType.PICKUP);
-         } else if (InventoryUtils.isHotbarFull()) {
-            InventoryUtils.clickSlot(sourceSlot, 0, ClickType.QUICK_MOVE);
-         } else if (useSwap) {
-            InventoryUtils.clickSlot(sourceSlot, hotbarSlot, ClickType.SWAP);
-         } else {
-            InventoryUtils.swapSlotsWithPickup(sourceSlot, InventoryUtils.toMenuSlot(hotbarSlot));
-         }
-      } finally {
-         ClientContext.inventoryStateManager.setClickBatching(false);
-      }
+      InventorySwapGuard.runWithCleanup(
+         () -> {
+            ClientContext.inventoryStateManager.setClickBatching(true);
+            if (this.sortSetting.getValue() && count != 1 && target.getMaxStackSize() - target.getCount() > count) {
+               InventoryUtils.clickSlot(selectedSourceSlot, 0, ClickType.PICKUP);
+               InventoryUtils.clickSlot(selectedSourceSlot, 1, ClickType.PICKUP);
+               InventoryUtils.clickSlot(InventoryUtils.toMenuSlot(hotbarSlot), 0, ClickType.PICKUP);
+            } else if (InventoryUtils.isHotbarFull()) {
+               InventoryUtils.clickSlot(selectedSourceSlot, 0, ClickType.QUICK_MOVE);
+            } else if (useSwap) {
+               InventoryUtils.clickSlot(selectedSourceSlot, hotbarSlot, ClickType.SWAP);
+            } else {
+               InventoryUtils.swapSlotsWithPickup(selectedSourceSlot, InventoryUtils.toMenuSlot(hotbarSlot));
+            }
+         },
+         () -> ClientContext.inventoryStateManager.setClickBatching(false)
+      );
       return true;
    }
 

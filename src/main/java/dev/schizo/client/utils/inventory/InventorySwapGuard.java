@@ -10,20 +10,53 @@
 package dev.schizo.client.utils.inventory;
 
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
-/** Runs an inventory action between a successful temporary swap and its restoration. */
-final class InventorySwapGuard {
+/** Provides exception-safe cleanup for inventory actions and temporary swaps. */
+public final class InventorySwapGuard {
    private InventorySwapGuard() {
    }
 
    static void run(Runnable swapIn, Runnable action, Runnable swapBack) {
+      run(swapIn, action, swapBack, () -> false);
+   }
+
+   static void run(
+      Runnable swapIn,
+      Runnable action,
+      Runnable swapBack,
+      BooleanSupplier swapAppliedAfterFailure
+   ) {
       Objects.requireNonNull(swapIn, "swapIn");
       Objects.requireNonNull(action, "action");
       Objects.requireNonNull(swapBack, "swapBack");
+      Objects.requireNonNull(swapAppliedAfterFailure, "swapAppliedAfterFailure");
 
-      // A failed swap-in may not have changed inventory state, so only restore
-      // after the swap-in operation returns successfully.
-      swapIn.run();
+      try {
+         swapIn.run();
+      } catch (RuntimeException | Error swapFailure) {
+         boolean swapApplied;
+         try {
+            swapApplied = swapAppliedAfterFailure.getAsBoolean();
+         } catch (RuntimeException | Error inspectionFailure) {
+            if (inspectionFailure != swapFailure) {
+               swapFailure.addSuppressed(inspectionFailure);
+            }
+            throw swapFailure;
+         }
+
+         if (swapApplied) {
+            try {
+               swapBack.run();
+            } catch (RuntimeException | Error restoreFailure) {
+               if (restoreFailure != swapFailure) {
+                  swapFailure.addSuppressed(restoreFailure);
+               }
+            }
+         }
+         throw swapFailure;
+      }
+
       try {
          action.run();
       } catch (RuntimeException | Error actionFailure) {
@@ -40,7 +73,7 @@ final class InventorySwapGuard {
       swapBack.run();
    }
 
-   static void runWithCleanup(Runnable action, Runnable cleanup) {
+   public static void runWithCleanup(Runnable action, Runnable cleanup) {
       Objects.requireNonNull(action, "action");
       Objects.requireNonNull(cleanup, "cleanup");
 

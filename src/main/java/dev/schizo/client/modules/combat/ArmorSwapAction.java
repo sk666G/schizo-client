@@ -14,6 +14,7 @@ import dev.schizo.client.ClientContext;
 import dev.schizo.client.utils.inventory.ArmorSlot;
 import dev.schizo.client.managers.InventoryStateManager;
 import dev.schizo.client.utils.inventory.InventoryUtils;
+import dev.schizo.client.utils.inventory.InventorySwapGuard;
 
 import java.util.Collection;
 import java.util.Comparator;
@@ -60,28 +61,31 @@ public class ArmorSwapAction implements ClientAccess {
 
       int sourceContainerSlot = InventoryUtils.toMenuSlot(this.inventorySlot);
 
-      ClientContext.inventoryStateManager.setClickBatching(true);
-      if (this.alternative && !firstModeBlocked) {
-         boolean canPlaceCarriedStack = true;
-         ItemStack carriedBeforePlacement = InventoryUtils.getCarriedStack();
-         if (!carriedBeforePlacement.isEmpty()) {
-            ItemStack carriedForPlacement = InventoryUtils.getCarriedStack();
-            canPlaceCarriedStack = this.returnCarriedStack(carriedForPlacement);
-         }
-         if (canPlaceCarriedStack) {
-            int destinationContainerSlot = 8;
-            ArmorSlot destinationArmorKind = this.armorKind;
-            destinationContainerSlot -= destinationArmorKind.getArmorIndex();
-            InventoryUtils.swapMenuSlots(sourceContainerSlot, destinationContainerSlot);
-         }
-      } else if (!secondModeBlocked) {
-         int destinationContainerSlot = 8;
-         ArmorSlot destinationArmorKind = this.armorKind;
-         destinationContainerSlot -= destinationArmorKind.getArmorIndex();
-         InventoryUtils.swapSlotsWithPickup(sourceContainerSlot, destinationContainerSlot);
-      }
-
-      ClientContext.inventoryStateManager.setClickBatching(false);
+      InventorySwapGuard.runWithCleanup(
+         () -> {
+            ClientContext.inventoryStateManager.setClickBatching(true);
+            if (this.alternative && !firstModeBlocked) {
+               boolean canPlaceCarriedStack = true;
+               ItemStack carriedBeforePlacement = InventoryUtils.getCarriedStack();
+               if (!carriedBeforePlacement.isEmpty()) {
+                  ItemStack carriedForPlacement = InventoryUtils.getCarriedStack();
+                  canPlaceCarriedStack = this.returnCarriedStack(carriedForPlacement);
+               }
+               if (canPlaceCarriedStack) {
+                  int destinationContainerSlot = 8;
+                  ArmorSlot destinationArmorKind = this.armorKind;
+                  destinationContainerSlot -= destinationArmorKind.getArmorIndex();
+                  InventoryUtils.swapMenuSlots(sourceContainerSlot, destinationContainerSlot);
+               }
+            } else if (!secondModeBlocked) {
+               int destinationContainerSlot = 8;
+               ArmorSlot destinationArmorKind = this.armorKind;
+               destinationContainerSlot -= destinationArmorKind.getArmorIndex();
+               InventoryUtils.swapSlotsWithPickup(sourceContainerSlot, destinationContainerSlot);
+            }
+         },
+         () -> ClientContext.inventoryStateManager.setClickBatching(false)
+      );
    }
 
    private boolean returnCarriedStack(ItemStack carriedStack) {
