@@ -30,11 +30,21 @@ class ChunkScannerLifecycleTest {
       Object level = new Object();
       Object replacementLevel = new Object();
 
-      assertTrue(ChunkScanner.matchesSessionContext(true, 7L, 7L, level, level));
-      assertFalse(ChunkScanner.matchesSessionContext(false, 7L, 7L, level, level));
-      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 8L, level, level));
-      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 7L, level, replacementLevel));
-      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 7L, null, null));
+      assertTrue(ChunkScanner.matchesSessionContext(true, 7L, 7L, level, level, level));
+      assertFalse(ChunkScanner.matchesSessionContext(false, 7L, 7L, level, level, level));
+      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 8L, level, level, level));
+      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 7L, level, replacementLevel, level));
+      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 7L, level, level, null));
+      assertFalse(ChunkScanner.matchesSessionContext(true, 7L, 7L, null, null, null));
+   }
+
+   @Test
+   void disconnectInvalidatesTheOldLevelBeforeMinecraftDropsItsReference() {
+      Object oldLevel = new Object();
+
+      assertFalse(ChunkScanner.matchesSessionContext(
+         true, 8L, 8L, oldLevel, oldLevel, null
+      ));
    }
 
    @Test
@@ -48,7 +58,7 @@ class ChunkScannerLifecycleTest {
          scanner.restartExecutor();
 
          assertFalse(ChunkScanner.matchesSessionContext(
-            true, capturedGeneration, scanner.sessionGeneration(), level, level
+            true, capturedGeneration, scanner.sessionGeneration(), level, level, level
          ));
       } finally {
          scanner.stop();
@@ -65,5 +75,8 @@ class ChunkScannerLifecycleTest {
       assertTrue(ChunkScanner.isLevelReplacement(firstLevel, replacementLevel));
       assertTrue(ChunkScanner.isLevelReplacement(firstLevel, null));
       assertTrue(ChunkScanner.isLevelReplacement(null, replacementLevel));
+      assertTrue(ChunkScanner.isInvalidatedLevel(firstLevel, firstLevel));
+      assertFalse(ChunkScanner.isInvalidatedLevel(firstLevel, replacementLevel));
+      assertFalse(ChunkScanner.isInvalidatedLevel(null, null));
    }
 }
