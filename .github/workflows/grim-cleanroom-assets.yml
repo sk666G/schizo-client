@@ -1,0 +1,189 @@
+name: Grim Cleanroom Minecraft assets staging
+
+on:
+  push:
+    branches:
+      - codex/grim-cleanroom-build-cache-20261209
+
+permissions:
+  contents: read
+
+jobs:
+  download-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Java 21 compiler toolchain
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Java 25 Gradle runtime
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle 9.7
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download Minecraft 1.21.11 assets
+        env:
+          CI: 'true'
+          ORG_GRADLE_JAVA_INSTALLATIONS_PATHS: ${{ env.JAVA_HOME_21_X64 }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon downloadAssets
+
+      - name: Package and split assets for offline launch verification
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/grim-assets-stage/run" "$RUNNER_TEMP/grim-assets-stage/gradle/caches/fabric-loom"
+          if [ -d "$GITHUB_WORKSPACE/run/assets" ]; then
+            cp -a "$GITHUB_WORKSPACE/run/assets" "$RUNNER_TEMP/grim-assets-stage/run/assets"
+          fi
+          if [ -d "$HOME/.gradle/caches/fabric-loom/assets" ]; then
+            cp -a "$HOME/.gradle/caches/fabric-loom/assets" "$RUNNER_TEMP/grim-assets-stage/gradle/caches/fabric-loom/assets"
+          fi
+          if [ ! -d "$RUNNER_TEMP/grim-assets-stage/run/assets" ] && [ ! -d "$RUNNER_TEMP/grim-assets-stage/gradle/caches/fabric-loom/assets" ]; then
+            echo "No Minecraft assets directory was created" >&2
+            find "$GITHUB_WORKSPACE/run" "$HOME/.gradle/caches/fabric-loom" -maxdepth 5 -type d -name assets -print || true
+            exit 1
+          fi
+          du -sh "$RUNNER_TEMP/grim-assets-stage"/*
+          tar -czf "$RUNNER_TEMP/grim-assets-cache.tar.gz" -C "$RUNNER_TEMP/grim-assets-stage" .
+          split -b 40000000 -d -a 2 "$RUNNER_TEMP/grim-assets-cache.tar.gz" "$RUNNER_TEMP/assets.part-"
+          sha256sum "$RUNNER_TEMP/grim-assets-cache.tar.gz" > "$RUNNER_TEMP/assets.sha256"
+          mkdir -p "$RUNNER_TEMP/grim-assets-cache"
+          mv "$RUNNER_TEMP"/assets.part-* "$RUNNER_TEMP/grim-assets-cache/"
+          mv "$RUNNER_TEMP/assets.sha256" "$RUNNER_TEMP/grim-assets-cache/"
+          ls -lh "$RUNNER_TEMP/grim-assets-cache/"*
+
+      - name: Upload Minecraft asset-cache part 00
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '00')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-00
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-00
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 01
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '01')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-01
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-01
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 02
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '02')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-02
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-02
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 03
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '03')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-03
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-03
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 04
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '04')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-04
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-04
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 05
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '05')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-05
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-05
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 06
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '06')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-06
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-06
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 07
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '07')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-07
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-07
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 08
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '08')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-08
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-08
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 09
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '09')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-09
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-09
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 10
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '10')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-10
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-10
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 11
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '11')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-11
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-11
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 12
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '12')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-12
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-12
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 13
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '13')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-13
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-13
+          retention-days: 1
+
+      - name: Upload Minecraft asset-cache part 14
+        if: ${{ hashFiles(format('{0}/assets.part-{1}', runner.temp, '14')) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-14
+          path: ${{ runner.temp }}/grim-assets-cache/assets.part-14
+          retention-days: 1
+
+      - name: Upload Minecraft assets checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: grim-minecraft-assets-checksum
+          path: ${{ runner.temp }}/grim-assets-cache/assets.sha256
+          retention-days: 1
