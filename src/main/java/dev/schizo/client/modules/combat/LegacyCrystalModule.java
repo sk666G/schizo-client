@@ -95,10 +95,16 @@ public class LegacyCrystalModule extends Module {
    @EventHandler
    private void onUseItemOn(MultiPlayerGameModeUseItemOnEvent event) {
       ClientLevel level = ClientAccess.schizoMinecraft.level;
+      LocalPlayer player = ClientAccess.schizoMinecraft.player;
       BlockHitResult hit = event.getHitResult();
+      if (level == null || player == null || hit == null) {
+         return;
+      }
 
       BlockPos hitPosition = hit.getBlockPos();
-      BlockPos abovePosition = hitPosition.above(2);
+      // The crystal body occupies the block directly above the block it is placed on;
+      // the old check looked two blocks up, so it recorded placements for anything.
+      BlockPos abovePosition = hitPosition.above();
 
       BlockState aboveState = level.getBlockState(abovePosition);
       if (aboveState.isAir()) {
@@ -113,7 +119,9 @@ public class LegacyCrystalModule extends Module {
             Item item = canPlaceCrystal ? Items.END_CRYSTAL : Items.OBSIDIAN;
 
             int slot = InventoryUtils.findHotbarSlot(item);
-            InventoryUtils.selectHotbarSlotForPlacement(slot);
+            if (slot != -1) {
+               InventoryUtils.selectHotbarSlotForPlacement(slot);
+            }
          } else {
             ItemStack heldStack = ClientAccess.schizoMinecraft.player.getMainHandItem();
             Item obsidian = Items.OBSIDIAN;
@@ -121,7 +129,9 @@ public class LegacyCrystalModule extends Module {
             if (heldStack.is(obsidian) && canPlaceCrystal) {
                Item crystal = Items.END_CRYSTAL;
                int slot = InventoryUtils.findHotbarSlot(crystal);
-               InventoryUtils.selectHotbarSlot(slot);
+               if (slot != -1) {
+                  InventoryUtils.selectHotbarSlot(slot);
+               }
             }
          }
       }
@@ -131,6 +141,9 @@ public class LegacyCrystalModule extends Module {
    private void onPacketSend(PacketEvent.Send event) {
       if (event.getPacket() instanceof ServerboundUseItemOnPacket useItem) {
          LocalPlayer player = ClientAccess.schizoMinecraft.player;
+         if (player == null) {
+            return;
+         }
 
          InteractionHand hand = useItem.getHand();
 
@@ -138,11 +151,14 @@ public class LegacyCrystalModule extends Module {
          Item crystal = Items.END_CRYSTAL;
 
          if (heldStack.is(crystal)) {
-            Map<BlockPos, Long> placements = this.placementTimes;
             BlockHitResult hit = useItem.getHitResult();
 
             BlockPos position = hit.getBlockPos();
-            placements.compute(position, (ignoredKey, ignoredValue) -> System.currentTimeMillis());
+            // Written from the netty thread while the tick thread prunes this map;
+            // the monitor must cover both sides.
+            synchronized (this.placementTimes) {
+               this.placementTimes.put(position, System.currentTimeMillis());
+            }
          }
       }
 

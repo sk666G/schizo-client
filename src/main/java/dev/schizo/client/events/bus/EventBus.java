@@ -9,6 +9,7 @@
 
 package dev.schizo.client.events.bus;
 
+import dev.schizo.client.SchizoClient;
 import dev.schizo.client.events.Cancellable;
 import dev.schizo.client.events.EventHandler;
 import java.lang.reflect.Method;
@@ -17,6 +18,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class EventBus implements EventDispatcher {
@@ -24,6 +26,7 @@ public class EventBus implements EventDispatcher {
       Collections.synchronizedMap(new IdentityHashMap<>());
    private final Map<Class<?>, List<EventListener>> staticListenerCache = new ConcurrentHashMap<>();
    private final Map<Class<?>, EventListener[]> listenersByEventClass = new ConcurrentHashMap<>();
+   private final Set<Class<?>> reportedListenerFailures = ConcurrentHashMap.newKeySet();
 
    @Override
    public void subscribe(Object subscriber) {
@@ -143,7 +146,7 @@ public class EventBus implements EventDispatcher {
       EventListener[] listeners = this.listenersByEventClass.get(event.getClass());
       if (listeners != null) {
          for (int index = 0; index < listeners.length; index++) {
-            listeners[index].call(event);
+            this.callListener(listeners[index], event);
          }
       }
       return event;
@@ -156,12 +159,29 @@ public class EventBus implements EventDispatcher {
          event.setCancelled(false);
          for (int index = 0; index < listeners.length; index++) {
             EventListener listener = listeners[index];
-            listener.call(event);
+            this.callListener(listener, event);
             if (event.isCancelled()) {
                break;
             }
          }
       }
       return event;
+   }
+
+   /**
+    * One malformed module handler must not take down the tick, the frame, or the
+    * network callback chain. First failure per handler logs with the stack; repeat
+    * failures only bump a counter so a hot-path bug cannot flood the log.
+    */
+   private void callListener(EventListener listener, Object event) {
+      try {
+         listener.call(event);
+      } catch (Throwable listenerFailure) {
+         Class<?> handlerClass = listener.getClass();
+         if (this.reportedListenerFailures.add(handlerClass)) {
+            SchizoClient.LOGGER.error("Event handler {} failed for {}", handlerClass.getName(),
+               event.getClass().getName(), listenerFailure);
+         }
+      }
    }
 }

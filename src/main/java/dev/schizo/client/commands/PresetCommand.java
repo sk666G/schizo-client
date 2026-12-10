@@ -207,7 +207,7 @@ public final class PresetCommand extends Command {
          presetManager.savePreset(presetName);
          ClientContext.configurationManager.getPresetUndoState().push(undoAction);
       } catch (IOException saveFailure) {
-         saveFailure.printStackTrace();
+         ClientAccess.logger.warn("Failed to save preset {}", presetName, saveFailure);
       }
 
       String savedMessage = "Preset " + String.valueOf(presetName) + " has been saved.";
@@ -401,7 +401,7 @@ public final class PresetCommand extends Command {
       }
 
       ChatUtils.printChat(errorMessage, ChatUtils.createSignature(-1), ChatUtils.MessagePriority.MID);
-      importFailure.printStackTrace();
+      ClientAccess.logger.warn("Failed to import preset", importFailure);
    }
 
    private static int restorePreset(PresetCommand owner, ConfigurationManager configurationManager) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
@@ -410,7 +410,7 @@ public final class PresetCommand extends Command {
       try {
          action = restoreManager.undo();
       } catch (IOException undoFailure) {
-         undoFailure.printStackTrace();
+         ClientAccess.logger.warn("Failed to undo preset change", undoFailure);
          ChatUtils.printChat(Component.literal("Failed to undo preset change."), ChatUtils.DEFAULT_SIGNATURE, ChatUtils.MessagePriority.MID);
          return 1;
       }

@@ -29,6 +29,7 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import net.minecraft.ChatFormatting;
 
@@ -42,6 +43,13 @@ public class Module extends NamedFeature implements Toggleable, ClientAccess, Re
    private boolean drawn;
    private boolean workInProgress;
    private boolean ignoreEnabledState;
+
+   /** Bumped on every keybind mutation so derived lists (hold-to-toggle) can cache safely. */
+   private static final AtomicInteger KEYBIND_REVISION = new AtomicInteger();
+
+   public static int getKeybindRevision() {
+      return KEYBIND_REVISION.get();
+   }
 
    public Module(String name, String description, ModuleCategory category, String... aliases) {
       super(name);
@@ -122,6 +130,7 @@ public class Module extends NamedFeature implements Toggleable, ClientAccess, Re
 
    public void setKeybind(Keybind keybind) {
       this.keybind = keybind;
+      KEYBIND_REVISION.incrementAndGet();
    }
 
    protected void setWip(boolean workInProgress) {
@@ -249,6 +258,7 @@ public class Module extends NamedFeature implements Toggleable, ClientAccess, Re
 
    public void modifyKeybind(Function modifier) {
       this.keybind = (Keybind)modifier.apply(this.keybind);
+      KEYBIND_REVISION.incrementAndGet();
    }
 
    @Override
@@ -262,6 +272,17 @@ public class Module extends NamedFeature implements Toggleable, ClientAccess, Re
 
    public List<Setting<?>> getSettings() {
       return this.settings;
+   }
+
+   /**
+    * Puts every setting back to its construction default. Used before a preset is
+    * applied so a preset that omits a key cannot inherit stale values from the
+    * previous module state.
+    */
+   public void resetSettingsToDefaults() {
+      for (Setting<?> setting : this.settings) {
+         setting.reset();
+      }
    }
 
    @Override

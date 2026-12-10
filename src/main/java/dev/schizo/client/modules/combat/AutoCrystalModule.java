@@ -1955,7 +1955,7 @@ public class AutoCrystalModule extends Module {
                         this.target = calculatedPlacement.target();
                      }
                   } catch (InterruptedException | ExecutionException failure) {
-                     failure.printStackTrace();
+                     ClientAccess.logger.warn("AutoCrystal placement computation failed", failure);
                   }
                }
             }

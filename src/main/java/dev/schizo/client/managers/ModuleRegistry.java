@@ -42,6 +42,9 @@ import java.util.stream.Stream;
 
 public final class ModuleRegistry extends Registry<Module> implements ClientAccess, JsonConfigurable {
    private final Object2ObjectOpenHashMap<Class<?>, Module> modulesByClass = new Object2ObjectOpenHashMap<>();
+   private List<Module> holdBoundModules;
+   private int holdBoundRevision = -1;
+   private int holdBoundEntryCount = -1;
 
    public List<PlacementModule> getPlacementModules() {
       ArrayList<PlacementModule> placementModules = new ArrayList<>();
@@ -67,10 +70,12 @@ public final class ModuleRegistry extends Registry<Module> implements ClientAcce
    public ModuleRegistry() {
       ClientAccess.eventBus.subscribe(this);
       if (!this.registerModule(new dev.schizo.client.modules.render.AmbienceModule())) throw new IllegalStateException("Registration rejected AmbienceModule");
+      if (!this.registerModule(new dev.schizo.client.modules.combat.AimAssistModule())) throw new IllegalStateException("Registration rejected AimAssistModule");
       if (!this.registerModule(new dev.schizo.client.modules.combat.AnchorAuraModule())) throw new IllegalStateException("Registration rejected AnchorAuraModule");
       if (!this.registerModule(new dev.schizo.client.modules.render.AnimationsModule())) throw new IllegalStateException("Registration rejected AnimationsModule");
       if (!this.registerModule(new dev.schizo.client.modules.misc.AnnouncerModule())) throw new IllegalStateException("Registration rejected AnnouncerModule");
       if (!this.registerModule(new dev.schizo.client.modules.misc.AntiAFKModule())) throw new IllegalStateException("Registration rejected AntiAFKModule");
+      if (!this.registerModule(new dev.schizo.client.modules.exploit.AntiBedModule())) throw new IllegalStateException("Registration rejected AntiBedModule");
       if (!this.registerModule(new dev.schizo.client.modules.misc.AntiAimModule())) throw new IllegalStateException("Registration rejected AntiAimModule");
       if (!this.registerModule(new dev.schizo.client.modules.combat.AntiBotModule())) throw new IllegalStateException("Registration rejected AntiBotModule");
       if (!this.registerModule(new dev.schizo.client.modules.client.AntiCheatModule())) throw new IllegalStateException("Registration rejected AntiCheatModule");
@@ -82,6 +87,7 @@ public final class ModuleRegistry extends Registry<Module> implements ClientAcce
       if (!this.registerModule(new dev.schizo.client.modules.misc.AntiQuitModule())) throw new IllegalStateException("Registration rejected AntiQuitModule");
       if (!this.registerModule(new dev.schizo.client.modules.misc.AntiSpamModule())) throw new IllegalStateException("Registration rejected AntiSpamModule");
       if (!this.registerModule(new dev.schizo.client.modules.exploit.AntiVanishModule())) throw new IllegalStateException("Registration rejected AntiVanishModule");
+      if (!this.registerModule(new dev.schizo.client.modules.exploit.BlinkModule())) throw new IllegalStateException("Registration rejected BlinkModule");
       if (!this.registerModule(new dev.schizo.client.modules.movement.AvoidModule())) throw new IllegalStateException("Registration rejected AvoidModule");
       if (!this.registerModule(new dev.schizo.client.modules.combat.ArrowsModule())) throw new IllegalStateException("Registration rejected ArrowsModule");
       if (!this.registerModule(new dev.schizo.client.modules.combat.AuraModule())) throw new IllegalStateException("Registration rejected AuraModule");
@@ -170,6 +176,7 @@ public final class ModuleRegistry extends Registry<Module> implements ClientAcce
       if (!this.registerModule(new dev.schizo.client.modules.movement.JesusModule())) throw new IllegalStateException("Registration rejected JesusModule");
       if (!this.registerModule(new dev.schizo.client.modules.combat.KeyPearlModule())) throw new IllegalStateException("Registration rejected KeyPearlModule");
       if (!this.registerModule(new dev.schizo.client.modules.misc.KillEffectsModule())) throw new IllegalStateException("Registration rejected KillEffectsModule");
+      if (!this.registerModule(new dev.schizo.client.modules.combat.LegacyCrystalModule())) throw new IllegalStateException("Registration rejected LegacyCrystalModule");
       if (!this.registerModule(new dev.schizo.client.modules.render.LogoutSpotsModule())) throw new IllegalStateException("Registration rejected LogoutSpotsModule");
       if (!this.registerModule(new dev.schizo.client.modules.movement.LongJumpModule())) throw new IllegalStateException("Registration rejected LongJumpModule");
       if (!this.registerModule(new dev.schizo.client.modules.combat.MainhandModule())) throw new IllegalStateException("Registration rejected MainhandModule");
@@ -186,6 +193,7 @@ public final class ModuleRegistry extends Registry<Module> implements ClientAcce
       if (!this.registerModule(new dev.schizo.client.modules.player.NoInteractModule())) throw new IllegalStateException("Registration rejected NoInteractModule");
       if (!this.registerModule(new dev.schizo.client.modules.movement.NoJumpDelayModule())) throw new IllegalStateException("Registration rejected NoJumpDelayModule");
       if (!this.registerModule(new dev.schizo.client.modules.exploit.NoMineAnimationModule())) throw new IllegalStateException("Registration rejected NoMineAnimationModule");
+      if (!this.registerModule(new dev.schizo.client.modules.exploit.PacketFlyModule())) throw new IllegalStateException("Registration rejected PacketFlyModule");
       if (!this.registerModule(new dev.schizo.client.modules.misc.NoNarratorModule())) throw new IllegalStateException("Registration rejected NoNarratorModule");
       if (!this.registerModule(new dev.schizo.client.modules.misc.NoPacketKickModule())) throw new IllegalStateException("Registration rejected NoPacketKickModule");
       if (!this.registerModule(new dev.schizo.client.modules.render.NoRenderModule())) throw new IllegalStateException("Registration rejected NoRenderModule");
@@ -223,15 +231,18 @@ public final class ModuleRegistry extends Registry<Module> implements ClientAcce
       if (!this.registerModule(new dev.schizo.client.modules.misc.SpammerModule())) throw new IllegalStateException("Registration rejected SpammerModule");
       if (!this.registerModule(new dev.schizo.client.modules.movement.SpeedModule())) throw new IllegalStateException("Registration rejected SpeedModule");
       if (!this.registerModule(new dev.schizo.client.modules.player.SpeedMineModule())) throw new IllegalStateException("Registration rejected SpeedMineModule");
+      if (!this.registerModule(new dev.schizo.client.modules.movement.SpiralModule())) throw new IllegalStateException("Registration rejected SpiralModule");
       if (!this.registerModule(new dev.schizo.client.modules.movement.SprintModule())) throw new IllegalStateException("Registration rejected SprintModule");
       if (!this.registerModule(new dev.schizo.client.modules.misc.StashFinderModule())) throw new IllegalStateException("Registration rejected StashFinderModule");
       if (!this.registerModule(new dev.schizo.client.modules.movement.StepModule())) throw new IllegalStateException("Registration rejected StepModule");
       if (!this.registerModule(new dev.schizo.client.modules.misc.SwingModule())) throw new IllegalStateException("Registration rejected SwingModule");
+      if (!this.registerModule(new dev.schizo.client.modules.exploit.TickShiftModule())) throw new IllegalStateException("Registration rejected TickShiftModule");
       if (!this.registerModule(new dev.schizo.client.modules.exploit.TimerModule())) throw new IllegalStateException("Registration rejected TimerModule");
       if (!this.registerModule(new dev.schizo.client.modules.render.TooltipsModule())) throw new IllegalStateException("Registration rejected TooltipsModule");
       if (!this.registerModule(new dev.schizo.client.modules.render.TracersModule())) throw new IllegalStateException("Registration rejected TracersModule");
       if (!this.registerModule(new dev.schizo.client.modules.render.TrailsModule())) throw new IllegalStateException("Registration rejected TrailsModule");
       if (!this.registerModule(new dev.schizo.client.modules.render.TrajectoriesModule())) throw new IllegalStateException("Registration rejected TrajectoriesModule");
+      if (!this.registerModule(new dev.schizo.client.modules.combat.TriggerModule())) throw new IllegalStateException("Registration rejected TriggerModule");
       if (!this.registerModule(new dev.schizo.client.modules.exploit.TridentModule())) throw new IllegalStateException("Registration rejected TridentModule");
       if (!this.registerModule(new dev.schizo.client.modules.render.TunnelsModule())) throw new IllegalStateException("Registration rejected TunnelsModule");
       if (!this.registerModule(new dev.schizo.client.modules.client.UIModule())) throw new IllegalStateException("Registration rejected UIModule");
@@ -284,6 +295,7 @@ public final class ModuleRegistry extends Registry<Module> implements ClientAcce
                JsonObject configObject = config.getAsJsonObject();
                String moduleConfigName = module.getConfigName();
                JsonElement moduleConfig = dev.schizo.client.config.LegacyBranding.findModuleConfig(configObject, moduleConfigName);
+               module.resetSettingsToDefaults();
                module.fromJson(moduleConfig);
             } catch (Exception ignoredFailure) {
             }
@@ -374,29 +386,54 @@ public final class ModuleRegistry extends Registry<Module> implements ClientAcce
 
    @EventHandler(priority = -200)
    private void onWorldRender(WorldRenderEvent.Main renderEvent) {
-      List<Module> registeredModules = (List<Module>)this.entries;
-      Iterator<Module> modulesIterator = registeredModules.iterator();
+      List<Module> holdModules = this.holdBoundModules();
+      if (holdModules.isEmpty()) {
+         return;
+      }
 
-      while (modulesIterator.hasNext()) {
-         Module module = modulesIterator.next();
+      boolean screenOpen = ClientAccess.schizoMinecraft.screen != null;
+      for (int index = 0; index < holdModules.size(); index++) {
+         Module module = holdModules.get(index);
          Keybind keybind = module.getKeybind();
 
-         boolean holdBinding = keybind.mode()
-            == Keybind.Mode.HOLD;
-
-         if (keybind.isUnbound()) {
+         // Holding is only meaningful while playing; opening a screen releases the key.
+         if (screenOpen) {
+            if (module.isToggled()) {
+               module.setToggled(false);
+            }
             continue;
          }
 
-         if (keybind.mode() == Keybind.Mode.TOGGLE) {
-            continue;
-         }
-         if (ClientAccess.schizoMinecraft.screen != null && module.isToggled() != holdBinding) {
-            continue;
-         }
-         boolean shouldToggle = holdBinding == KeyUtils.isPhysicallyDown(keybind);
-         module.setToggled(shouldToggle);
+         module.setToggled(KeyUtils.isPhysicallyDown(keybind));
       }
+   }
+
+   /**
+    * Rebuilt only when a module is registered or a keybind changes. The previous
+    * version walked all ~180 modules and allocated an iterator on every frame.
+    */
+   private List<Module> holdBoundModules() {
+      int revision = Module.getKeybindRevision();
+      int entryCount = this.entries.size();
+      if (this.holdBoundModules != null
+         && this.holdBoundRevision == revision
+         && this.holdBoundEntryCount == entryCount) {
+         return this.holdBoundModules;
+      }
+
+      List<Module> holdModules = new ArrayList<>();
+      for (Module module : this.entries) {
+         Keybind keybind = module.getKeybind();
+         if (keybind.isUnbound() || keybind.mode() != Keybind.Mode.HOLD) {
+            continue;
+         }
+         holdModules.add(module);
+      }
+
+      this.holdBoundModules = holdModules;
+      this.holdBoundRevision = revision;
+      this.holdBoundEntryCount = entryCount;
+      return holdModules;
    }
 
    @Override

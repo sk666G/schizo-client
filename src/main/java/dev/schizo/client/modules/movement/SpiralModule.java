@@ -9,89 +9,114 @@
 
 package dev.schizo.client.modules.movement;
 
-import dev.schizo.client.managers.RotationManager;
-import dev.schizo.client.utils.math.Vec3Utils;
-
-
 import dev.schizo.client.ClientAccess;
+import dev.schizo.client.ClientContext;
 import dev.schizo.client.events.EventHandler;
 import dev.schizo.client.events.LocalPlayerTickEvent;
-import dev.schizo.client.events.WorldRenderEvent;
+import dev.schizo.client.managers.RotationManager;
 import dev.schizo.client.modules.Module;
 import dev.schizo.client.modules.ModuleCategory;
 import dev.schizo.client.settings.NumberSetting;
 import dev.schizo.client.settings.Setting;
+import dev.schizo.client.utils.math.Vec3Utils;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+/**
+ * Walks an expanding square spiral away from the spot where it was enabled.
+ * Generates the path once at enable time and reuses it; no per-tick allocation.
+ */
 public class SpiralModule extends Module {
+   /** Ring count times legs per ring times a small safety factor. */
+   private static final int MAX_WAYPOINTS = 2048;
+   private static final float LEG_START = 3.0F;
+   private static final float LEG_GROWTH = 3.0F;
+   private static final float REACHED_DISTANCE = 2.5F;
+   private static final int ROTATION_PRIORITY = 2;
+
    private final Setting<Integer> sizeSetting;
    private final List<Vec3> waypoints;
    private int waypointIndex;
 
    public SpiralModule() {
-      super("Spiral", ModuleCategory.MOVEMENT);
-      this.sizeSetting = this.add(new NumberSetting<>(new String("Size"), 5, 1, 20));
-      this.waypoints = new ArrayList<>(5000);
+      super("Spiral", "Walks an expanding square spiral.", ModuleCategory.MOVEMENT);
+      this.sizeSetting = this.add(new NumberSetting<>("Size", 5, 1, 20));
+      this.waypoints = new ArrayList<>(MAX_WAYPOINTS);
    }
 
    @Override
    public void onEnable() {
       this.waypointIndex = 0;
       this.waypoints.clear();
+
       LocalPlayer player = ClientAccess.schizoMinecraft.player;
-      Vec3 position = player.position();
-      float yaw = 0.0F;
-      int index = 0;
-
-      while (true) {
-         if (index >= 5000 * 4) {
-            return;
-         }
-
-         this.waypoints.add(position);
-         Vec3 direction = Vec3.directionFromRotation(0.0F, yaw);
-         Setting<Integer> setting = this.sizeSetting;
-         Integer size = setting.getValue();
-         int radius = index * size;
-         double distance = radius * 16;
-         Vec3 offset = direction.scale(distance);
-         position = position.add(offset);
-         float nextYaw = yaw + 90.0F;
-         yaw = Mth.wrapDegrees(nextYaw);
-         index++;
+      if (player == null) {
+         return;
       }
+
+      this.generateWaypoints(player.position(), this.sizeSetting.getValue());
    }
 
-   @EventHandler
-   private void onWorldRender(WorldRenderEvent.Main event) {
-      int index = Math.max(this.waypointIndex, 1);
-      while (true) {
-         int startIndex = Math.max(this.waypointIndex, 1);
-         if (index >= startIndex + 2) {
-            return;
-         }
+   @Override
+   public void onDisable() {
+      this.waypoints.clear();
+      this.waypointIndex = 0;
+   }
 
-         Vec3 previousPoint = this.waypoints.get(index - 1);
-         Vec3 point = this.waypoints.get(index);
-         index++;
+   /**
+    * Square spiral: two legs per length, length growing by {@link #LEG_GROWTH} each pair.
+    * The previous generator advanced in 90 degree jumps of a constantly growing radius,
+    * which produced points hundreds of blocks away on the first leg.
+    */
+   private void generateWaypoints(Vec3 origin, int ringCount) {
+      double x = origin.x;
+      double y = origin.y;
+      double z = origin.z;
+      this.waypoints.add(new Vec3(x, y, z));
+
+      double[][] directions = {{1.0D, 0.0D}, {0.0D, 1.0D}, {-1.0D, 0.0D}, {0.0D, -1.0D}};
+      int legsPerRing = 4;
+      for (int leg = 0; leg < ringCount * legsPerRing && this.waypoints.size() < MAX_WAYPOINTS; leg++) {
+         double[] direction = directions[leg % directions.length];
+         float legLength = LEG_START + (float)(leg / 2) * LEG_GROWTH;
+
+         x += direction[0] * legLength;
+         z += direction[1] * legLength;
+
+         // Skip the duplicate leg end when two legs meet in the same corner.
+         Vec3 next = new Vec3(x, y, z);
+         if (!next.equals(this.waypoints.get(this.waypoints.size() - 1))) {
+            this.waypoints.add(next);
+         }
       }
    }
 
    @EventHandler
    private void onLocalPlayerTickEvent(LocalPlayerTickEvent event) {
-      int index = this.waypointIndex;
-      Vec3 waypoint = this.waypoints.get(index);
-      float yaw = RotationManager.getRotationsToPosition(waypoint)[0];
       LocalPlayer player = ClientAccess.schizoMinecraft.player;
-      player.setYRot(yaw);
-      Vec3 position = ClientAccess.schizoMinecraft.player.position();
-      float distance = Vec3Utils.horizontalDistance(waypoint, position);
-      if (distance < 3.0F) {
+      if (player == null || ClientContext.rotationManager == null || this.waypoints.isEmpty()) {
+         return;
+      }
+
+      if (this.waypointIndex >= this.waypoints.size()) {
+         this.waypointIndex = 0;
+      }
+
+      Vec3 waypoint = this.waypoints.get(this.waypointIndex);
+      float[] rotations = RotationManager.getRotationsToPosition(waypoint);
+      if (rotations != null && rotations.length >= 1) {
+         ClientContext.rotationManager.requestRotation(rotations, ROTATION_PRIORITY);
+      }
+
+      if (Vec3Utils.horizontalDistance(waypoint, player.position()) < REACHED_DISTANCE) {
          this.waypointIndex++;
       }
+   }
+
+   @Override
+   public String getInfo() {
+      return this.waypointIndex + "/" + this.waypoints.size();
    }
 }

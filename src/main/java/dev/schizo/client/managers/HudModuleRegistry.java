@@ -103,7 +103,7 @@ public final class HudModuleRegistry implements ClientAccess, JsonConfigurable {
                JsonElement moduleJson = (JsonElement)entry.getValue();
                module.fromJson(moduleJson);
             } catch (Exception failure) {
-               failure.printStackTrace();
+               ClientAccess.logger.warn("Failed to apply HUD module config", failure);
             }
          });
    }
@@ -133,7 +133,7 @@ public final class HudModuleRegistry implements ClientAccess, JsonConfigurable {
                JsonElement moduleJson = module.toJson();
                configuration.add(configName, moduleJson);
             } catch (Exception failure) {
-               failure.printStackTrace();
+               ClientAccess.logger.warn("Failed to serialize HUD module config", failure);
             }
          }
       }

@@ -20,9 +20,7 @@ import dev.schizo.client.commands.PanicCommand;
 import dev.schizo.client.settings.JsonConfigurable;
 import dev.schizo.client.settings.options.PresetCategory;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.File;
 import java.nio.file.Path;
@@ -86,10 +84,15 @@ public final class ConfigurationManager implements ClientAccess {
             if (configFile.exists()) {
                String configText = FileUtils.readUtf8(configPath);
                JsonElement configJson = JsonParser.parseString(configText);
+               if (configJson == null || !configJson.isJsonObject()) {
+                  logger.warn("Ignoring config {}: root is not a JSON object", configurable.getConfigName());
+                  continue;
+               }
                configurable.fromJson(configJson.getAsJsonObject());
             }
          } catch (Throwable loadFailure) {
-            loadFailure.printStackTrace();
+            logger.warn("Could not load config {}; keeping the file untouched",
+               configurable.getConfigName(), loadFailure);
          }
       }
 
@@ -162,22 +165,95 @@ public final class ConfigurationManager implements ClientAccess {
    }
 
    public void save() {
-      if (!PanicCommand.unloaded) {
-         Iterator<?> configurableIterator = this.configurables.iterator();
+      if (PanicCommand.unloaded) {
+         return;
+      }
+      this.writeSnapshot(this.snapshotConfigurables());
+   }
 
-         while (configurableIterator.hasNext()) {
-            JsonConfigurable configurable = (JsonConfigurable)configurableIterator.next();
+   /**
+    * Snapshots module state on the calling thread, then writes on the shared executor.
+    * Serializing on a worker thread while the game thread mutates settings is a data
+    * race; this keeps the read consistent and the disk write off the tick path.
+    */
+   public void saveAsync() {
+      if (PanicCommand.unloaded) {
+         return;
+      }
+      List<Map.Entry<Path, String>> snapshot = this.snapshotConfigurables();
+      ClientAccess.executorService.submit(() -> this.writeSnapshot(snapshot));
+   }
 
-            try {
-               Path configPath = ROOT_DIRECTORY.resolve(configurable.getConfigName());
-               Gson gsonSnapshot = ClientAccess.gson;
-               JsonElement serialized = configurable.toJson();
-               JsonObject object = serialized.getAsJsonObject();
-               FileUtils.writeUtf8(configPath, gsonSnapshot.toJson(object));
-            } catch (Throwable saveFailure) {
-               saveFailure.printStackTrace();
+   private List<Map.Entry<Path, String>> snapshotConfigurables() {
+      List<Map.Entry<Path, String>> snapshot = new ArrayList<>();
+      Iterator<?> configurableIterator = this.configurables.iterator();
+
+      while (configurableIterator.hasNext()) {
+         JsonConfigurable configurable = (JsonConfigurable)configurableIterator.next();
+
+         try {
+            JsonElement serialized = configurable.toJson();
+            if (serialized == null || !serialized.isJsonObject()) {
+               logger.warn("Skipping config {}: serializer returned no object", configurable.getConfigName());
+               continue;
             }
+
+            Path configPath = ROOT_DIRECTORY.resolve(configurable.getConfigName());
+            snapshot.add(Map.entry(configPath, ClientAccess.gson.toJson(serialized)));
+         } catch (Throwable saveFailure) {
+            logger.warn("Could not serialize config {}", configurable.getConfigName(), saveFailure);
          }
+      }
+
+      return snapshot;
+   }
+
+   private void writeSnapshot(List<Map.Entry<Path, String>> snapshot) {
+      for (Map.Entry<Path, String> entry : snapshot) {
+         try {
+            String serialized = entry.getValue();
+            // Skip identical files: avoids rewriting (and re-backing up) a config that
+            // did not change since the last save.
+            if (this.matchesExisting(entry.getKey(), serialized)) {
+               continue;
+            }
+            this.backupExisting(entry.getKey());
+            FileUtils.writeUtf8(entry.getKey(), serialized);
+         } catch (Throwable saveFailure) {
+            logger.warn("Could not write config {}", entry.getKey().getFileName(), saveFailure);
+         }
+      }
+   }
+
+   private boolean matchesExisting(Path configPath, String serialized) {
+      try {
+         if (!Files.isRegularFile(configPath)) {
+            return false;
+         }
+         return serialized.equals(FileUtils.readUtf8(configPath));
+      } catch (IOException readFailure) {
+         return false;
+      }
+   }
+
+   /**
+    * Keeps the last good version beside the live file. A corrupt or interrupted write
+    * is recoverable by renaming {@code <name>.bak} back over the live file.
+    */
+   private void backupExisting(Path configPath) {
+      try {
+         if (!Files.isRegularFile(configPath)) {
+            return;
+         }
+
+         byte[] previous = Files.readAllBytes(configPath);
+         if (previous.length == 0) {
+            return;
+         }
+
+         FileUtils.writeBytes(configPath.resolveSibling(configPath.getFileName() + ".bak"), previous);
+      } catch (IOException backupFailure) {
+         logger.warn("Could not back up config {}", configPath.getFileName(), backupFailure);
       }
    }
 

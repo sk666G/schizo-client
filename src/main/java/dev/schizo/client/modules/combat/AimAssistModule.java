@@ -25,8 +25,6 @@ import dev.schizo.client.settings.BooleanSetting;
 import dev.schizo.client.settings.NumberSetting;
 import dev.schizo.client.settings.Setting;
 import dev.schizo.client.utils.math.MathConstants;
-import java.util.Comparator;
-import java.util.stream.Stream;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -43,6 +41,8 @@ import net.minecraft.world.phys.HitResult.Type;
 import net.minecraft.world.phys.Vec3;
 
 public class AimAssistModule extends Module {
+   /** Below killaura's 4/5 so an attack rotation always wins over assist. */
+   private static final int AIM_PRIORITY = 3;
    private final Setting<Float> rangeSetting;
    private final Setting<Float> speedSetting;
    private final Setting<Float> fovSetting;
@@ -67,7 +67,7 @@ public class AimAssistModule extends Module {
 
    @EventHandler
    private void onWorldRender(WorldRenderEvent.Main event) {
-      if (ClientAccess.schizoMinecraft.screen != null) {
+      if (ClientAccess.schizoMinecraft.screen != null || this.isWorldUnavailable()) {
          return;
       }
 
@@ -79,20 +79,12 @@ public class AimAssistModule extends Module {
          }
       }
 
-      boolean keepTarget = false;
-      if (this.targetPlayer != null) {
-         keepTarget = this.lockTargetSetting.getValue();
-      }
+      boolean keepTarget = this.targetPlayer != null && this.lockTargetSetting.getValue();
       if (!keepTarget) {
-         Stream<AbstractClientPlayer> players = ClientAccess.schizoMinecraft.level.players().stream();
-         Comparator<AbstractClientPlayer> byDistance = Comparator.comparing(candidate -> {
-            return ClientAccess.schizoMinecraft.player.distanceTo(candidate);
-         });
-         this.targetPlayer = players.sorted(byDistance).filter(this::isValidTarget).findFirst().orElse(null);
+         this.targetPlayer = this.findNearestTarget();
       }
 
       AbstractClientPlayer checkedTarget = this.targetPlayer;
-
       if (!this.isValidTarget(checkedTarget)) {
          this.targetPlayer = null;
          return;
@@ -100,35 +92,52 @@ public class AimAssistModule extends Module {
       if (ClientAccess.schizoMinecraft.crosshairPickEntity == this.targetPlayer) {
          return;
       }
+      if (ClientContext.rotationManager == null) {
+         return;
+      }
 
+      float[] rotations = RotationManager.getRotationsToEntity(this.targetPlayer);
       if (this.instantSetting.getValue()) {
-         AbstractClientPlayer aimedTarget = this.targetPlayer;
+         ClientContext.rotationManager.requestRotation(rotations, AIM_PRIORITY);
+         return;
+      }
 
-         AABB bounds = aimedTarget.getBoundingBox();
-         Vec3 center = bounds.getCenter();
-         float[] rotations = RotationManager.getRotationsToPosition(center);
-         float yaw = rotations[0];
-         LocalPlayer yawPlayer = ClientAccess.schizoMinecraft.player;
-         yawPlayer.setYRot(yaw);
-         float pitch = rotations[1];
+      double yawDifference = yawDifference(this.targetPlayer);
+      if (Math.abs(yawDifference) <= 1.0D) {
+         return;
+      }
 
-         ClientAccess.schizoMinecraft.player.setXRot(pitch);
-      } else {
-         AbstractClientPlayer aimedTarget = this.targetPlayer;
-         double yawDifference = yawDifference(aimedTarget);
-         if (!(yawDifference > 1.0D) && !(yawDifference < -1.0D)) {
-            return;
+      Float speedValue = this.speedSetting.getValue();
+      float yawStep = (float)(yawDifference * speedValue.floatValue() * 0.01F);
+      float smoothedYaw = ClientAccess.schizoMinecraft.player.getYRot() - yawStep;
+      ClientContext.rotationManager.requestRotation(new float[]{smoothedYaw, rotations[1]}, AIM_PRIORITY);
+   }
+
+   /**
+    * Single pass, no comparator or stream: the previous sorted-stream version allocated a
+    * boxed comparator and a stream per frame, and picked by distance anyway.
+    */
+   private AbstractClientPlayer findNearestTarget() {
+      AbstractClientPlayer nearest = null;
+      double nearestDistanceSqr = Double.MAX_VALUE;
+      ClientLevel level = ClientAccess.schizoMinecraft.level;
+      if (level == null) {
+         return null;
+      }
+
+      for (AbstractClientPlayer candidate : level.players()) {
+         if (!this.isValidTarget(candidate)) {
+            continue;
          }
 
-         Float speedValue = this.speedSetting.getValue();
-         double scaledDifference = yawDifference * speedValue.floatValue();
-         float yawStep = (float)(scaledDifference * 0.009999999776482582D);
-         LocalPlayer yawPlayer = ClientAccess.schizoMinecraft.player;
-         LocalPlayer viewPlayer = ClientAccess.schizoMinecraft.player;
-         float partialTick = RenderUtils.getPartialTick();
-         float nextYaw = viewPlayer.getViewYRot(partialTick) - yawStep;
-         yawPlayer.setYRot(nextYaw);
+         double distanceSqr = ClientAccess.schizoMinecraft.player.distanceToSqr(candidate);
+         if (distanceSqr < nearestDistanceSqr) {
+            nearestDistanceSqr = distanceSqr;
+            nearest = candidate;
+         }
       }
+
+      return nearest;
    }
 
    private boolean isValidTarget(Entity entity) {

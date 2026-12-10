@@ -49,7 +49,7 @@ public final class TradeRegistry extends Registry<TradeDefinition> implements Cl
             TradeDefinition trade = gson.fromJson(element, tradeType);
             this.registerTrade(trade);
          } catch (Throwable failure) {
-            failure.printStackTrace();
+            ClientAccess.logger.warn("Skipping malformed trade definition", failure);
          }
       }
    }

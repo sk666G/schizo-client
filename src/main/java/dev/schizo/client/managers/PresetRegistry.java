@@ -178,12 +178,12 @@ public final class PresetRegistry extends Registry<PresetData> implements Client
                         loadedPresets.add(new PresetData(file.getName().replace(".json", ""), contents));
                      }
                   } catch (Throwable entryFailure) {
-                     entryFailure.printStackTrace();
+                     ClientAccess.logger.warn("Skipping unreadable preset entry", entryFailure);
                   }
                }
             }
          } catch (Exception directoryFailure) {
-            directoryFailure.printStackTrace();
+            ClientAccess.logger.warn("Failed to list preset directory", directoryFailure);
          }
       }
    }
@@ -204,7 +204,7 @@ public final class PresetRegistry extends Registry<PresetData> implements Client
                copiedPresets.add(new PresetData(targetName, preset.contents()));
                return true;
             } catch (IOException writeFailure) {
-               writeFailure.printStackTrace();
+               ClientAccess.logger.warn("Failed to copy preset {}", targetName, writeFailure);
                return false;
             }
          }
@@ -235,7 +235,7 @@ public final class PresetRegistry extends Registry<PresetData> implements Client
          try {
             preset.saveToDirectory(this.directory);
          } catch (IOException writeFailure) {
-            writeFailure.printStackTrace();
+            ClientAccess.logger.warn("Failed to persist preset {}", preset.name(), writeFailure);
          }
       }
    }

@@ -348,7 +348,7 @@ public class NotificationsModule extends Module {
             int errorHash = errorDescription.hashCode();
 
             ChatUtils.printChat(errorMessage, ChatUtils.createSignature((errorHash)), ChatUtils.MessagePriority.LOW);
-            exception.printStackTrace();
+            ClientAccess.logger.warn("Notification delivery failed", exception);
          }
       }
    }

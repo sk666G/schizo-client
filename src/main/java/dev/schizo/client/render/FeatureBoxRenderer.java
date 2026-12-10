@@ -23,8 +23,8 @@ import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 import java.util.Map.Entry;
@@ -33,6 +33,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 
 public final class FeatureBoxRenderer extends AbstractRegistry<FeatureBoxRenderer.RenderConfiguration> implements ClientAccess {
+   private static final int MAX_BOXES_PER_CONFIGURATION = 512;
    private final Map<RenderConfiguration, Set<FadingBoxRenderState>> boxesByConfiguration = new HashMap<>();
 
    public FeatureBoxRenderer() {
@@ -84,10 +85,15 @@ public final class FeatureBoxRenderer extends AbstractRegistry<FeatureBoxRendere
          Predicate<FeatureBoxRenderer.RenderConfiguration> matchesFeature = candidate -> candidate.feature().equals(feature);
          FeatureBoxRenderer.RenderConfiguration configuration = (FeatureBoxRenderer.RenderConfiguration)this.findFirstOrNull(matchesFeature);
          if (configuration == null) {
-            throw new NoSuchElementException();
+            // Placement can arrive in the same tick a module unregisters; drop the box quietly
+            // instead of crashing the tick.
+            return;
          }
          synchronized (this.boxesByConfiguration) {
             Set<FadingBoxRenderState> boxes = this.boxesByConfiguration.get(configuration);
+            if (boxes == null) {
+               return;
+            }
             if (configuration.shouldRetainPreviousBoxes()) {
                for (FadingBoxRenderState box : boxes) {
                   if (bounds.equals(box.getBounds())) {
@@ -101,13 +107,24 @@ public final class FeatureBoxRenderer extends AbstractRegistry<FeatureBoxRendere
             FadingBoxRenderState newBox = new FadingBoxRenderState();
             newBox.setBounds(bounds);
             newBox.refreshFade();
+            if (boxes.size() >= MAX_BOXES_PER_CONFIGURATION) {
+               // Target churn (moving entities, fast breaking) must not grow this set without bound.
+               Iterator<FadingBoxRenderState> oldest = boxes.iterator();
+               if (oldest.hasNext()) {
+                  oldest.next();
+                  oldest.remove();
+               }
+            }
             boxes.add(newBox);
          }
       }
    }
 
    public boolean unregister(FeatureBoxRenderer.RenderConfiguration configuration) {
-      throw new UnsupportedOperationException();
+      synchronized (this.boxesByConfiguration) {
+         this.boxesByConfiguration.remove(configuration);
+      }
+      return this.getRegistry().remove(configuration);
    }
 
    @EventHandler
@@ -116,14 +133,15 @@ public final class FeatureBoxRenderer extends AbstractRegistry<FeatureBoxRendere
          for (Entry<RenderConfiguration, Set<FadingBoxRenderState>> entry : this.boxesByConfiguration.entrySet()) {
             FeatureBoxRenderer.RenderConfiguration configuration = entry.getKey();
             Set<FadingBoxRenderState> boxes = entry.getValue();
+            // Per-configuration state is invariant across the box loop; read it once.
+            float lineWidth = configuration.getLineWidth();
+            PoseStack poseStack = event.getPoseStack();
+            Color fillColor = configuration.getFillColor();
+            Color outlineColor = configuration.getOutlineColor();
+            float fadeDuration = configuration.getFadeDuration();
+            boolean fadeEnabled = configuration.isFadeEnabled();
             for (FadingBoxRenderState box : boxes) {
-               float lineWidth = configuration.getLineWidth();
                box.setLineWidth(lineWidth);
-               PoseStack poseStack = event.getPoseStack();
-               Color fillColor = configuration.getFillColor();
-               Color outlineColor = configuration.getOutlineColor();
-               float fadeDuration = configuration.getFadeDuration();
-               boolean fadeEnabled = configuration.isFadeEnabled();
                box.render(poseStack, fillColor, outlineColor, fadeDuration, fadeEnabled);
             }
          }

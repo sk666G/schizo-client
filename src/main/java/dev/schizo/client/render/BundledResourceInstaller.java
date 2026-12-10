@@ -32,6 +32,9 @@ public final class BundledResourceInstaller {
       this.resourcePaths.put("textures/shine.png", "assets/schizo/textures/shine.png");
       this.resourcePaths.put("shaders/sky.frag", "assets/schizo/shaders/sky/sky.frag");
       this.resourcePaths.put("shaders/custom.frag", "assets/schizo/shaders/custom/example.frag");
+      // Ships the upstream Zio "all" preset so a fresh install can load the exact
+      // 180-module configuration instead of rebuilding it by hand.
+      this.resourcePaths.put("presets/all/zio-all.json", "assets/schizo/presets/all/zio-all.json");
    }
 
    private void installMissingResource(String relativeDestination, String bundledResource) {
@@ -45,7 +48,7 @@ public final class BundledResourceInstaller {
             byte[] resourceBytes = input.readAllBytes();
             FileUtils.writeBytes(destinationPath, resourceBytes);
          } catch (IOException ioFailure) {
-            ioFailure.printStackTrace();
+            SchizoClient.LOGGER.warn("Could not install bundled resource {}", bundledResource, ioFailure);
          }
       }
    }

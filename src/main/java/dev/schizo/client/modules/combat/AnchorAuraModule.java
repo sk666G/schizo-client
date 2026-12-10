@@ -618,7 +618,7 @@ public class AnchorAuraModule extends Module {
                this.targetDamage = completedPlacement.targetDamage();
             }
          } catch (InterruptedException | ExecutionException failure) {
-            failure.printStackTrace();
+            ClientAccess.logger.warn("AnchorAura placement computation failed", failure);
          }
       }
 

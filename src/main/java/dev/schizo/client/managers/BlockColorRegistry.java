@@ -9,6 +9,7 @@
 
 package dev.schizo.client.managers;
 
+import dev.schizo.client.ClientAccess;
 import dev.schizo.client.config.ColorJsonConverter;
 
 import dev.schizo.client.settings.JsonConfigurable;
@@ -54,7 +55,7 @@ public final class BlockColorRegistry implements JsonConfigurable {
                Block block = blockRegistry.getValue(identifier);
                this.colors.put(block, color);
             } catch (Exception exception) {
-               exception.printStackTrace();
+               ClientAccess.logger.warn("Skipping malformed block color entry {}", blockId, exception);
             }
          });
       }

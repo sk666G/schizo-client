@@ -171,17 +171,20 @@ public final class ColorUtils {
    }
 
    public static Color blend(Color firstColor, Color secondColor, float firstWeight) {
-      try {
-         return new Color(
-            (int)(firstColor.getRed() * firstWeight + secondColor.getRed() * (1.0F - firstWeight)),
-            (int)(firstColor.getGreen() * firstWeight + secondColor.getGreen() * (1.0F - firstWeight)),
-            (int)(firstColor.getBlue() * firstWeight + secondColor.getBlue() * (1.0F - firstWeight)),
-            (int)(firstColor.getAlpha() * firstWeight + secondColor.getAlpha() * (1.0F - firstWeight))
-         );
-      } catch (IllegalArgumentException exception) {
-         exception.printStackTrace();
-         return Color.white;
-      }
+      // Clamp instead of throwing: this runs per frame from HUD and GUI blending code,
+      // so a stray weight outside [0,1] must not spam the log or return white.
+      float weight = Math.clamp(firstWeight, 0.0F, 1.0F);
+      float inverseWeight = 1.0F - weight;
+      return new Color(
+         blendComponent(firstColor.getRed(), secondColor.getRed(), weight, inverseWeight),
+         blendComponent(firstColor.getGreen(), secondColor.getGreen(), weight, inverseWeight),
+         blendComponent(firstColor.getBlue(), secondColor.getBlue(), weight, inverseWeight),
+         blendComponent(firstColor.getAlpha(), secondColor.getAlpha(), weight, inverseWeight)
+      );
+   }
+
+   private static int blendComponent(int first, int second, float weight, float inverseWeight) {
+      return Math.clamp(Math.round(first * weight + second * inverseWeight), 0, 255);
    }
 
    public static Color withAlpha(Color color, float alpha) {

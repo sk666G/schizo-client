@@ -102,7 +102,7 @@ public final class WaypointRegistry extends AbstractRegistry<Waypoint> implement
             Class<Waypoint> waypointClass = Waypoint.class;
             destination.add((Waypoint)gson.fromJson(element, waypointClass));
          } catch (Exception loadFailure) {
-            loadFailure.printStackTrace();
+            ClientAccess.logger.warn("Skipping malformed waypoint entry", loadFailure);
          }
       }
    }

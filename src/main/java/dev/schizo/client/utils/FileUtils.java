@@ -13,7 +13,6 @@ import dev.schizo.client.render.text.ReverseStringFormatter;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -67,15 +66,14 @@ public final class FileUtils {
       return path;
    }
 
+   /** Delegates to the pure-Java atomic writer (unit tested). */
    public static void writeBytes(Path path, byte[] bytes) throws IOException {
-      try (FileOutputStream output = new FileOutputStream(path.toFile())) {
-         output.write(bytes);
-      }
+      AtomicFileWriter.writeBytes(path, bytes);
    }
 
    public static void writeUtf8(Path path, String text) throws IOException {
       Charset charset = StandardCharsets.UTF_8;
-      writeBytes(path, text.getBytes(charset));
+      AtomicFileWriter.writeBytes(path, text.getBytes(charset));
    }
 
    public static String readUtf8(Path path) throws IOException {

@@ -202,7 +202,7 @@ public class ClickGuiScreen extends ClientScreen implements ClientAccess {
             );
             presetScreen.open();
          } catch (Exception pasteException) {
-            pasteException.printStackTrace();
+            ClientAccess.logger.warn("Could not open preset screen from pasted clipboard", pasteException);
          }
       }
    }
@@ -411,10 +411,7 @@ public class ClickGuiScreen extends ClientScreen implements ClientAccess {
    @Override
    public void closeWithTransition() {
       super.closeWithTransition();
-      ClientAccess.executorService.submit(
-         () -> ClientContext.configurationManager
-            .save()
-      );
+      ClientContext.configurationManager.saveAsync();
    }
 
    public boolean isGamePanelUnlocked() {

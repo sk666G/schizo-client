@@ -72,7 +72,7 @@ public final class RenderTargetUtils implements ClientAccess {
          assert stream != null;
          return IOUtils.toString(stream, StandardCharsets.UTF_8);
       } catch (IOException | AssertionError failure) {
-         failure.printStackTrace();
+         ClientAccess.logger.warn("Missing shader resource {}", resourcePath, failure);
          return "";
       }
    }

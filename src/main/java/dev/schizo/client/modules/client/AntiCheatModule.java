@@ -31,6 +31,7 @@ import dev.schizo.client.settings.EnumSetting;
 import dev.schizo.client.settings.Setting;
 import dev.schizo.client.settings.options.AntiCheatMiningChoice;
 import dev.schizo.client.settings.options.AntiCheatPlacementsChoice;
+import dev.schizo.client.settings.options.AntiCheatProfileChoice;
 import dev.schizo.client.settings.options.AntiCheatRotationsChoice;
 import dev.schizo.client.settings.options.AntiCheatStrictDirectionChoice;
 
@@ -64,6 +65,7 @@ public class AntiCheatModule extends PermanentModule {
    public static final float ROTATION_JITTER_STEP;
    public final Setting<Boolean> value2b2tSetting;
    private final Setting<Boolean> limiterSetting;
+   public final Setting<AntiCheatProfileChoice> profileSetting;
    public final Setting<Boolean> noServerSlotSetting;
    public final Setting<AntiCheatStrictDirectionChoice> strictDirectionSetting;
    public final Setting<AntiCheatMiningChoice> miningModeSetting;
@@ -128,7 +130,12 @@ public class AntiCheatModule extends PermanentModule {
       if (!this.movementSyncSetting.getValue() || this.is2b2tEnabled()) {
          return false;
       }
+      // Permanent module: this ticks while the menu is open and after disconnect,
+      // when the player field is null.
       LocalPlayer player = ClientAccess.schizoMinecraft.player;
+      if (player == null) {
+         return false;
+      }
       if (player.isShiftKeyDown()) {
          return false;
       }
@@ -390,6 +397,7 @@ public class AntiCheatModule extends PermanentModule {
 
    public AntiCheatModule() {
       super("AntiCheat", "Manages the client's behavior on different anti-cheats.", ModuleCategory.CLIENT, new String[0]);
+      this.profileSetting = this.add(new EnumSetting<>("Profile", AntiCheatProfileChoice.CUSTOM));
       this.value2b2tSetting = this.add(new BooleanSetting("2b2t", false));
       Predicate limiterVisibility = ignored -> this.value2b2tSetting.getValue();
       this.limiterSetting = this.add(new BooleanSetting("Limiter", false, limiterVisibility));
@@ -417,6 +425,76 @@ public class AntiCheatModule extends PermanentModule {
       Runnable callback = this::warnGrimStrictRequiresReconnect;
       callbackSetting.setChangeCallback(callback);
       this.miningSwingSetting.setConfigName(("MiningSwing"));
+      this.profileSetting.setChangeCallback(this::applyProfile);
+   }
+
+   /**
+    * One-shot profile application: writes the individual knobs for the target stack.
+    * {@link AntiCheatProfileChoice#CUSTOM} keeps the current values untouched so a
+    * user can pick a base and then tune.
+    */
+   private void applyProfile() {
+      AntiCheatProfileChoice profile = this.profileSetting.getValue();
+      if (profile == null || profile == AntiCheatProfileChoice.CUSTOM) {
+         return;
+      }
+
+      switch (profile) {
+         case VANILLA: {
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.OFF);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.VANILLA);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.VANILLA);
+            this.movementSyncSetting.setValue(Boolean.FALSE);
+            this.limiterSetting.setValue(Boolean.FALSE);
+            break;
+         }
+         case NCP: {
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.NCP);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.VANILLA);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.VANILLA);
+            this.movementSyncSetting.setValue(Boolean.TRUE);
+            this.rotationsSetting.setValue(AntiCheatRotationsChoice.SILENT);
+            this.limiterSetting.setValue(Boolean.FALSE);
+            break;
+         }
+         case GRIM: {
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.GRIM);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.GRIM);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.PAPER);
+            this.movementSyncSetting.setValue(Boolean.TRUE);
+            this.rotationsSetting.setValue(AntiCheatRotationsChoice.SILENT);
+            this.limiterSetting.setValue(Boolean.FALSE);
+            break;
+         }
+         case GRIM_STRICT: {
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.GRIM);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.GRIM_STRICT);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.PAPER);
+            this.movementSyncSetting.setValue(Boolean.TRUE);
+            this.rotationsSetting.setValue(AntiCheatRotationsChoice.SILENT);
+            this.limiterSetting.setValue(Boolean.FALSE);
+            break;
+         }
+         case VULCAN: {
+            // Vulcan rejects the offset abort packet Grim accepts; keep mining vanilla and
+            // lean on strict direction plus Paper placements instead.
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.GRIM);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.VANILLA);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.PAPER);
+            this.movementSyncSetting.setValue(Boolean.TRUE);
+            this.rotationsSetting.setValue(AntiCheatRotationsChoice.MOTION);
+            this.limiterSetting.setValue(Boolean.FALSE);
+            break;
+         }
+         default: {
+            break;
+         }
+      }
+
+      // Cheap client-side resync so the new profile lands on the next tick rather than
+      // waiting for a reconnect.
+      this.miningStartedWithoutGrimStrict = false;
+      this.warnGrimStrictRequiresReconnect();
    }
 
 }
