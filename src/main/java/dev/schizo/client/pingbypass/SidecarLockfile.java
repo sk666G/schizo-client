@@ -77,12 +77,15 @@ public final class SidecarLockfile {
       OptionalLong stalePid = OptionalLong.empty();
       if (existing.isPresent()) {
          Holder holder = existing.get();
-         if (holder.pid() != pid && isAlive(holder.pid())) {
+         if (holder.pid() == pid) {
+            // Same JVM already has a daemon; a crashed JVM cannot reach here,
+            // so this lock is live and must not be replaced.
             throw new AlreadyRunningException(holder.pid());
          }
-         if (holder.pid() != pid) {
-            stalePid = OptionalLong.of(holder.pid());
+         if (isAlive(holder.pid())) {
+            throw new AlreadyRunningException(holder.pid());
          }
+         stalePid = OptionalLong.of(holder.pid());
       }
       write(pid, bootToken);
       this.held = true;
