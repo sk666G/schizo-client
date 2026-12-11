@@ -21,5 +21,7 @@
 | Via pin enforced by build | PROVEN | `gradlew verifyViaPin` -> `ViaFabricPlus pin OK` + SHA-256 line, BUILD SUCCESSFUL 12s | 2026-12-11 |
 | Licensing closure | PROVEN | `LICENSE` (MIT) + `THIRD_PARTY_NOTICES.md` + `"license": "MIT"` in fabric.mod.json | 2026-12-11 |
 | Labels audited | PROVEN | `docs/modules/LABELS.md`: 0 VERIFIED, 0 DEGRADED, 10 HELD, 54 UNVERIFIED | 2026-12-11 |
-| Release build + artifact hashed | PROVEN | `clean build` 2m25s; 391 suites / 1841 tests / 0 failures; jar 5,995,707 B; SHA-256 `1B10C620...38742B`; `dist/SHA256SUMS` | 2026-12-11 |
+| Release build + artifact hashed | PROVEN | `clean build` 1m59s; 398 suites / 1884 tests / 0 failures; jar 6,047,219 B; SHA-256 `6331921F...FE270`; `dist/SHA256SUMS` | 2026-12-11 |
+| G2 sidecar survives client JVM kill | PROVEN | `logs/pb-g2-kill-reattach.log`: cycles 1-10 `PROBE_READY`, `G2 cycles=10 failures=0` | 2026-12-11 |
+| A2 30-min detached soak | PROVEN | `logs/pb-a2-soak.log`: `A2 minutes=30 keepalives=1801 badFrames=0`, reattach -> ATTACHED | 2026-12-11 |
 | Phase proofs per class, pin-stamped | UNVERIFIED | no live proof export yet | — |

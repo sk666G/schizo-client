@@ -6,7 +6,7 @@ live authenticated 2b2t session is `UNVERIFIED`, never assumed.
 | ID | Requirement | State | Evidence |
 |---|---|---|---|
 | A1 | 10× kill client JVM, sidecar survives, reattach each time | **PASS** | `logs/pb-g2-kill-reattach.log` — `G2 cycles=10 failures=0` |
-| A2 | 30-minute detached soak, keepalives keep flowing | **RUNNING → PASS if log shows 0 bad frames** | `logs/pb-a2-soak.log` |
+| A2 | 30-minute detached soak, keepalives keep flowing | **PASS** | `logs/pb-a2-soak.log` — A2 minutes=30 keepalives=1801 badFrames=0 |
 | A3 | Injection ladder 30 min ×3 on live server | UNVERIFIED | needs authenticated 2b2t session |
 | A4 | 3-hour queue hold, unbounded queue | UNVERIFIED (queue is unbounded by design; live hold needs A3 lane) | — |
 | A5 | Reattach resync ≤100 ticks, no correction | **PASS (daemon level)** | `PingBypassDaemonTest` + engine `confirm(100)` tests |

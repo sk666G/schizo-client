@@ -18,10 +18,12 @@ Minecraft 1.21.11 · Fabric Loader 0.19.5 · Java 21 · ViaFabricPlus `YzQYJEjP`
 
 ## Evidence
 
-- Unit lane: **391 suites / 1841 tests / 0 failures** (`logs/item10-release.log`).
-- `clean build` BUILD SUCCESSFUL in 2m 25s; jar `5,995,707 B`.
+- Unit lane: **398 suites / 1884 tests / 0 failures** (`logs/pb-item7-full.log`).
+- `clean build` BUILD SUCCESSFUL in 1m 59s; jar `6,047,219 B`.
 - SHA-256 of `dist/schizo-0.1.0.jar`:
-  `1B10C6200EFDB102039D6A37278FE4693E81036B740FFEE495C11DEF4438742B`
+  `6331921FD8C1561050751C46B2FC14BB3283F2563066A0331034B2FB466FE270`
+- Ping-bypass sidecar: 43 targeted tests green (`logs/pb-item6-client.log`);
+  G2 `G2 cycles=10 failures=0`; A2 `minutes=30 keepalives=1801 badFrames=0`.
 - `fabric.mod.json` inside the jar reports `id: schizo`, `version: 0.1.0`,
   `license: MIT`, `environment: client`.
 - `verifyViaPin`: SHA-256 `D98C7F3E...0FF8248` verified.
