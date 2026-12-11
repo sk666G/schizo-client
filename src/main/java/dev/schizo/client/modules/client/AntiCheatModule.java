@@ -32,6 +32,7 @@ import dev.schizo.client.settings.Setting;
 import dev.schizo.client.settings.options.AntiCheatMiningChoice;
 import dev.schizo.client.settings.options.AntiCheatPlacementsChoice;
 import dev.schizo.client.settings.options.AntiCheatRotationsChoice;
+import dev.schizo.client.settings.options.AntiCheatServerChoice;
 import dev.schizo.client.settings.options.AntiCheatStrictDirectionChoice;
 
 import java.util.List;
@@ -62,6 +63,7 @@ public class AntiCheatModule extends PermanentModule {
    public static SpeedMineModule speedMineModule;
    public static VelocityModule velocityModule;
    public static final float ROTATION_JITTER_STEP;
+   public final Setting<AntiCheatServerChoice> serverSetting;
    public final Setting<Boolean> value2b2tSetting;
    private final Setting<Boolean> limiterSetting;
    public final Setting<Boolean> noServerSlotSetting;
@@ -82,6 +84,7 @@ public class AntiCheatModule extends PermanentModule {
    private boolean wasFallFlying;
    private int sneakResyncTicks;
    protected boolean movementYawOffsetEnabled;
+   private AntiCheatServerChoice activeProfile = AntiCheatServerChoice.MANUAL;
 
    public boolean is2b2tEnabled() {
       return this.value2b2tSetting.getValue();
@@ -297,6 +300,15 @@ public class AntiCheatModule extends PermanentModule {
    private void onConnect(ConnectScreenConnectEvent event) {
       this.miningStartedWithoutGrimStrict = false;
       this.silentRotationWarningShown = false;
+      AntiCheatServerChoice configured = this.serverSetting.getValue();
+      if (configured == AntiCheatServerChoice.AUTO) {
+         AntiCheatServerChoice detected = AntiCheatServerChoice.detect(event.getServerAddress());
+         if (detected != AntiCheatServerChoice.MANUAL) {
+            this.applyServerProfile(detected);
+         }
+      } else if (configured != AntiCheatServerChoice.MANUAL) {
+         this.applyServerProfile(configured);
+      }
       ClientContext.taskScheduler.scheduleRotationTask(this::warnSilentRotationsCompatibility, 5);
    }
 
@@ -386,8 +398,86 @@ public class AntiCheatModule extends PermanentModule {
       );
    }
 
+   /**
+    * One-click profiles for the two anarchy giants plus the common plugin
+    * anti-cheats. {@code 2b2t} turns on the legacy 2b2t toggles; both big
+    * servers expect Paper placement shaping and silent rotations.
+    */
+   public void applyServerProfile(AntiCheatServerChoice profile) {
+      this.activeProfile = profile;
+      switch (profile) {
+         case TWO_B2T -> {
+            this.value2b2tSetting.setValue(true);
+            this.limiterSetting.setValue(true);
+            this.noServerSlotSetting.setValue(true);
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.GRIM);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.GRIM);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.PAPER);
+            this.movementSyncSetting.setValue(true);
+            this.rotationsSetting.setValue(AntiCheatRotationsChoice.SILENT);
+            this.swingSetting.setValue(true);
+            this.placeSetting.setValue(true);
+            this.hitSetting.setValue(true);
+            this.miningSwingSetting.setValue(true);
+            this.assumeBlockBreakingSetting.setValue(true);
+         }
+         case SIX_B6T -> {
+            this.value2b2tSetting.setValue(true);
+            this.limiterSetting.setValue(true);
+            this.noServerSlotSetting.setValue(true);
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.NCP);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.VANILLA);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.PAPER);
+            this.movementSyncSetting.setValue(true);
+            this.rotationsSetting.setValue(AntiCheatRotationsChoice.SILENT);
+            this.swingSetting.setValue(true);
+            this.placeSetting.setValue(true);
+            this.hitSetting.setValue(true);
+            this.miningSwingSetting.setValue(true);
+            this.assumeBlockBreakingSetting.setValue(true);
+         }
+         case GRIM -> {
+            this.value2b2tSetting.setValue(false);
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.GRIM);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.GRIM);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.VANILLA);
+            this.movementSyncSetting.setValue(true);
+            this.rotationsSetting.setValue(AntiCheatRotationsChoice.SILENT);
+         }
+         case NCP -> {
+            this.value2b2tSetting.setValue(false);
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.NCP);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.VANILLA);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.VANILLA);
+            this.movementSyncSetting.setValue(false);
+            this.rotationsSetting.setValue(AntiCheatRotationsChoice.MOTION);
+         }
+         case VULCAN -> {
+            this.value2b2tSetting.setValue(false);
+            this.strictDirectionSetting.setValue(AntiCheatStrictDirectionChoice.GRIM);
+            this.miningModeSetting.setValue(AntiCheatMiningChoice.VANILLA);
+            this.placementsSetting.setValue(AntiCheatPlacementsChoice.PAPER);
+            this.movementSyncSetting.setValue(true);
+            this.rotationsSetting.setValue(AntiCheatRotationsChoice.SILENT);
+         }
+         case AUTO, MANUAL -> {
+            // Nothing to force; the player keeps the current values.
+         }
+      }
+   }
+
+   public AntiCheatServerChoice getActiveProfile() {
+      return this.activeProfile;
+   }
+
+   @Override
+   public String getInfo() {
+      return this.activeProfile.getName();
+   }
+
    public AntiCheatModule() {
       super("AntiCheat", "Manages the client's behavior on different anti-cheats.", ModuleCategory.CLIENT, new String[0]);
+      this.serverSetting = this.add(new EnumSetting<>("Server", AntiCheatServerChoice.AUTO));
       this.value2b2tSetting = this.add(new BooleanSetting("2b2t", false));
       Predicate limiterVisibility = ignored -> this.value2b2tSetting.getValue();
       this.limiterSetting = this.add(new BooleanSetting("Limiter", false, limiterVisibility));
@@ -409,6 +499,7 @@ public class AntiCheatModule extends PermanentModule {
       this.packetRateLimiter = new PacketRateLimiter();
       EventBus eventBus = ClientAccess.eventBus;
       eventBus.subscribe(this);
+      this.serverSetting.setChangeCallback(() -> this.applyServerProfile(this.serverSetting.getValue()));
       this.rotationsSetting.setChangeCallback(this::warnSilentRotationsCompatibility);
       this.movementSyncSetting.setChangeCallback(this::warnSilentRotationsCompatibility);
       Setting<AntiCheatMiningChoice> callbackSetting = this.miningModeSetting;

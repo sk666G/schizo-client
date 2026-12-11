@@ -1,15 +1,19 @@
 # Third-party notices
 
-## DiscordIPC core
+Schizo itself is MIT (see `LICENSE`). The build vendors or downloads the
+following components; their licenses travel with them and are not relicensed.
 
-Eighteen source files under `src/main/java/com/jagrosh/discordipc/` correspond by path and source history to the public [CDAGaming/DiscordIPC](https://github.com/CDAGaming/DiscordIPC) project, a continuation of work originally authored by John Grosh. The upstream repository declares Apache License 2.0. Its full license text is included at [LICENSES/DiscordIPC-APACHE-2.0.txt](LICENSES/DiscordIPC-APACHE-2.0.txt) and is packaged with the runtime and source JARs together with this notice.
+| Component | Where | License | Notes |
+|---|---|---|---|
+| ViaFabricPlus `YzQYJEjP` | `libs/viafabricplus-YzQYJEjP.jar` (vendored) + `maven.modrinth` | GPL-3.0 (ViaVersion family) | Unmodified upstream artifact. SHA-256 pinned in `OMEGA_PIN.md` and enforced by `verifyViaPin`. |
+| Fabric API 0.141.6 | Modrinth / runtime | Apache-2.0 | Runtime dependency, not bundled. |
+| Meteor Baritone (`baritone-meteor-1.21.11-SNAPSHOT`) | build.gradle ivy repo | LGPL-3.0 | Runtime/compile dependency for pathfinding, not bundled in the jar. |
+| Discord IPC | `LICENSES/DiscordIPC-APACHE-2.0.txt` | Apache-2.0 | License text kept verbatim. |
+| EntityCulling / Sodium / Lithium / ImmediatelyFast / Xaero's Minimap | user instances | their own licenses | Optional `suggests` entries only. |
 
-The corresponding files in this snapshot contain downstream changes carried by Open Zio and Schizo. Apache-2.0 notices are retained or restored. Where the upstream file itself carries John Grosh's copyright header, that attribution is retained with a downstream-change note. `StatusDisplayType.java` and `Backoff.java` do not carry that per-file copyright header in the checked upstream tree, so their source/project attribution is recorded without assigning an unsupported individual copyright owner. The rebuild tool preserves MIT and Apache-2.0 source headers. The checked upstream repository has no separate `NOTICE` file.
+## Redistribution rules
 
-## Schizo Discord IPC transport
-
-The Unix-domain socket frame codec under `src/main/java/dev/schizo/client/integrations/discord/` is an original Schizo implementation under the project's MIT license header. The two unverified Open Zio helper files previously present in this area have been removed; Unix socket connections now use the standard Java NIO `SocketChannel` API.
-
-## Gradle Wrapper
-
-The wrapper scripts and JAR retain their original Gradle Apache License 2.0 notices.
+- Do not relicense vendored GPL/LGPL artifacts as MIT.
+- Keep `LICENSES/DiscordIPC-APACHE-2.0.txt` in every source and binary distribution.
+- The release jar contains only Schizo classes, assets and the red loading raster;
+  no third-party mod classes are shaded in. Verify with `jar tf` before publishing.

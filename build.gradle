@@ -203,6 +203,30 @@ tasks.named('runClient') {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
 }
 
+// §5/§13: the vendored Via artifact is the release copy. A drift is a build error,
+// never a warning, because every P0 proof is stamped against this exact hash.
+tasks.register('verifyViaPin') {
+    description = 'Fail when libs/viafabricplus-YzQYJEjP.jar drifts from OMEGA_PIN.md'
+    def viaJar = layout.projectDirectory.file('libs/viafabricplus-YzQYJEjP.jar')
+    def expected = 'D98C7F3E800E1F50537E7295F0214F126E296C0E83C6D86EFBE9906ED0FF8248'
+    inputs.file(viaJar).optional()
+    doLast {
+        def file = viaJar.asFile
+        if (!file.isFile()) {
+            throw new GradleException("Vendored ViaFabricPlus jar missing: ${file}")
+        }
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        file.eachByte(65536) { buffer, length -> digest.update(buffer, 0, length) }
+        def actual = digest.digest().collect { String.format('%02X', it & 0xFF) }.join()
+        if (actual != expected) {
+            throw new GradleException("ViaFabricPlus pin mismatch: expected ${expected}, got ${actual}")
+        }
+        logger.lifecycle("ViaFabricPlus pin OK: ${actual}")
+    }
+}
+
+tasks.named('check') { dependsOn 'verifyViaPin' }
+
 idea.module {
     excludeDirs += files('run', '.gradle')
     downloadSources = true

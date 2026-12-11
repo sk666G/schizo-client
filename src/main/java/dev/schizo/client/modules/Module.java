@@ -521,6 +521,17 @@ public class Module extends NamedFeature implements Toggleable, ClientAccess, Re
       return this.settings;
    }
 
+   /**
+    * Puts every setting back to its construction default. Used before a preset is
+    * applied so a preset that omits a key cannot inherit stale values from the
+    * previous module state.
+    */
+   public void resetSettingsToDefaults() {
+      for (Setting<?> setting : this.settings) {
+         setting.reset();
+      }
+   }
+
    @Override
    public boolean unregister(Object entry) {
       return this.unregister((Setting<?>)entry);

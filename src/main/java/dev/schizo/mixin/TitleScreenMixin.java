@@ -46,8 +46,13 @@ public class TitleScreenMixin extends Screen {
          WatermarkModule watermarkModule = MixinModuleRegistry.getModule(WatermarkModule.class);
          HUDModule hudModule = MixinModuleRegistry.gameHud;
          if (watermarkModule != null && hudModule != null) {
-            dev.schizo.client.render.ClientEmblem.draw(graphics, 3, 3, 24,
-               ARGB.color(opacity, dev.schizo.client.render.ClientEmblem.PRIMARY));
+            dev.schizo.client.render.ClientEmblem.draw(
+               graphics,
+               3,
+               3,
+               9,
+               ARGB.color(opacity, dev.schizo.client.render.ClientEmblem.PRIMARY)
+            );
          }
       }
    }

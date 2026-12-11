@@ -507,7 +507,8 @@ public class ClickGuiScreen extends ClientScreen implements ClientAccess {
    }
 
    public boolean isSearchVisible() {
-      return this.searchBox != null && (this.searchBox.isFocused() || !this.searchBox.getValue().isEmpty());
+      // Zio's ClickGUI keeps the search strip on screen; hide it only before init.
+      return this.searchBox != null;
    }
 
    public void openSearch() {

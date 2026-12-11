@@ -338,8 +338,12 @@ public class OffhandModule extends Module implements LethalDamageTracker.LethalC
 
    private boolean canUseCurrentMenu() {
       if (this.directSwapSetting.getValue()) return true;
+      // Packet handlers run on the netty thread: the join sequence can deliver an
+      // entity event before the local player exists, so both refs must be checked.
+      LocalPlayer player = ClientAccess.schizoMinecraft.player;
+      if (player == null) return false;
       return !(ClientAccess.schizoMinecraft.screen instanceof CreativeModeInventoryScreen)
-         && ClientAccess.schizoMinecraft.player.inventoryMenu == ClientAccess.schizoMinecraft.player.containerMenu
+         && player.inventoryMenu == player.containerMenu
          && !(ClientAccess.schizoMinecraft.screen instanceof ContainerScreen);
    }
    private boolean swapSlotToOffhand(int containerSlot) {

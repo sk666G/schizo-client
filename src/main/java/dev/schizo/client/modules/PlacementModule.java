@@ -464,7 +464,12 @@ public abstract class PlacementModule extends Module {
          Vec3 serverPosition = positionChange.position();
          this.placementBaselineY = serverPosition.y();
 
-         Vec3 playerPositionSnapshot = ClientAccess.schizoMinecraft.player.position();
+         // Netty may deliver a play-phase correction before the local player exists.
+         LocalPlayer localPlayer = ClientAccess.schizoMinecraft.player;
+         if (localPlayer == null) {
+            return;
+         }
+         Vec3 playerPositionSnapshot = localPlayer.position();
          PositionMoveRotation distanceChange = correctionPacket.change();
          Vec3 correctedPosition = distanceChange.position();
          double correctionDistanceSquared = playerPositionSnapshot.distanceToSqr(correctedPosition);

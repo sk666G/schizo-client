@@ -68,6 +68,7 @@ public final class HudModuleRegistry implements ClientAccess, JsonConfigurable {
       ClientContext.moduleRegistry.registerModule(new EffectsModule());
       ClientContext.moduleRegistry.registerModule(new WelcomerModule());
       ClientContext.moduleRegistry.registerModule(new PositionModule());
+      ClientContext.moduleRegistry.registerModule(new dev.schizo.client.modules.hud.KeybindOverlayModule());
       ClientContext.moduleRegistry.registerModule(new TargetHudModule());
       ClientContext.moduleRegistry.registerModule(new DirectionModule());
       ClientContext.moduleRegistry.registerModule(new TextRadarModule());

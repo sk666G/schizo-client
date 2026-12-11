@@ -2,10 +2,9 @@ package dev.schizo.client.render;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import dev.schizo.mixin.TextureManagerAccessor;
+import java.awt.Color;
 import java.io.IOException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,41 +12,37 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 
-/** Uploaded purple G image, not a reconstructed silhouette or font glyph. */
+/**
+ * Two marks, deliberately separate:
+ * the in-game and menu identity is the {@code schizo} wordmark in Zio red with no
+ * Masonic art, while the loading screen keeps the supplied red Masonic raster.
+ */
 public final class ClientEmblem {
+   /** Zio red: the loader tint and the wordmark share the exact same value. */
+   public static final int PRIMARY = 0xFFFF0000;
+   @Deprecated public static final int RED = PRIMARY;
+
    public static final int WIDTH = 186;
    public static final int HEIGHT = 192;
-   public static final int PRIMARY = 0xFFA855F7;
-   @Deprecated public static final int RED = PRIMARY;
-   public static final String RESOURCE = "/assets/schizo/textures/gui/branding/purple_g.png";
-   private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("schizo", "textures/gui/branding/purple_g.png");
    public static final String LOADING_RESOURCE = "/assets/schizo/textures/gui/branding/red_g.png";
-   private static final Identifier LOADING_TEXTURE = Identifier.fromNamespaceAndPath("schizo", "textures/gui/branding/red_g.png");
+   private static final Identifier LOADING_TEXTURE =
+      Identifier.fromNamespaceAndPath("schizo", "textures/gui/branding/red_g.png");
+   private static final String WORDMARK = "schizo";
+   private static final float FONT_HEIGHT = 9.0F;
 
    private ClientEmblem() {}
 
-   private static final class Quad {
-      static final MeshBuffer BUFFER = MeshBuffer.create(1024)
-         .setFormat(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-   }
-
-   // Load directly from the bundled resource so the first loading overlay does
-   // not depend on completion of Minecraft's initial resource-pack reload.
    private static Object registered(TextureManager manager, Identifier id) {
       return ((TextureManagerAccessor)manager).getAllTextures().get(id);
    }
 
-   private static void ensureTexture() {
-      ensureTexture(TEXTURE, RESOURCE);
-   }
-
-   private static void ensureTexture(Identifier id, String resource) {
+   private static void ensureLoadingTexture() {
       RenderSystem.assertOnRenderThread();
       TextureManager manager = Minecraft.getInstance().getTextureManager();
-      if (registered(manager, id) instanceof MipmapFontTexture) return;
+      if (registered(manager, LOADING_TEXTURE) instanceof MipmapFontTexture) return;
       NativeImage pixels;
-      try (var stream = ClientEmblem.class.getResourceAsStream(resource)) {
-         if (stream == null) throw new IOException("Missing " + resource);
+      try (var stream = ClientEmblem.class.getResourceAsStream(LOADING_RESOURCE)) {
+         if (stream == null) throw new IOException("Missing " + LOADING_RESOURCE);
          pixels = NativeImage.read(stream);
       } catch (IOException failure) {
          throw new IllegalStateException("Could not decode bundled client logo", failure);
@@ -65,57 +60,49 @@ public final class ClientEmblem {
          }
          throw failure;
       }
-      TexturePublication.register(texture, () -> registered(manager, id),
-         replacement -> manager.register(id, replacement), MipmapFontTexture::close,
+      TexturePublication.register(texture, () -> registered(manager, LOADING_TEXTURE),
+         replacement -> manager.register(LOADING_TEXTURE, replacement), MipmapFontTexture::close,
          MipmapFontTexture::discardUploadedPixels);
    }
 
-   /** Honor existing callers' opacity without tinting the uploaded purple pixels. */
-   static int textureColor(int color) {
-      return color | 0x00FFFFFF;
-   }
-
+   /** In-game and menu mark: the red wordmark, scaled to the requested height. */
    public static void draw(PoseStack poses, float left, float top, int height, int color) {
       if (height <= 0 || (color >>> 24) == 0) return;
-      ensureTexture();
-      GuiDrawUtils.flush();
-      var buffer = Quad.BUFFER;
-      var matrix = poses.last().pose();
-      float right = left + widthForHeight(height), bottom = top + height;
-      int tint = textureColor(color);
-      try {
-         buffer.addVertex(matrix, left, top, 0).setUv(0, 0).setColor(tint);
-         buffer.addVertex(matrix, left, bottom, 0).setUv(0, 1).setColor(tint);
-         buffer.addVertex(matrix, right, bottom, 0).setUv(1, 1).setColor(tint);
-         buffer.addVertex(matrix, right, top, 0).setUv(1, 0).setColor(tint);
-         buffer.draw(ClientRenderTypes.image(TEXTURE, true));
-      } catch (RuntimeException | Error failure) {
-         RenderFailureCleanup.suppress(failure, buffer::discardPending);
-         throw failure;
-      }
+      var font = FontRenderer.INSTANCE;
+      float scale = height / FONT_HEIGHT;
+      poses.pushPose();
+      poses.translate(left, top, 0.0F);
+      poses.scale(scale, scale, 1.0F);
+      font.drawWithShadow(poses, WORDMARK, 0.0F, 0.0F, new Color(color, true));
+      poses.popPose();
    }
 
    public static void draw(GuiGraphics graphics, int left, int top, int height, int color) {
-      drawTinted(graphics, left, top, height, textureColor(color));
+      if (height <= 0 || (color >>> 24) == 0) return;
+      var pose = graphics.pose();
+      float scale = height / FONT_HEIGHT;
+      pose.pushMatrix();
+      pose.translate(left, top);
+      pose.scale(scale, scale);
+      graphics.drawString(Minecraft.getInstance().font, WORDMARK, 0, 0, color, true);
+      pose.popMatrix();
    }
 
-   /** Explicit tint for loading branding; standard emblem callers preserve original colors. */
-   static void drawTinted(GuiGraphics graphics, int left, int top, int height, int tint) {
-      if (height <= 0 || (tint >>> 24) == 0) return;
-      ensureTexture();
-      graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, left, top, 0F, 0F,
-         widthForHeight(height), height, WIDTH, HEIGHT, WIDTH, HEIGHT, tint);
-   }
-
-   /** The supplied red raster, separate from the existing HUD and menu emblem. */
+   /** The supplied red Masonic raster; loading screen only. */
    static void drawLoading(GuiGraphics graphics, int left, int top, int height, int color) {
       if (height <= 0 || (color >>> 24) == 0) return;
-      ensureTexture(LOADING_TEXTURE, LOADING_RESOURCE);
+      ensureLoadingTexture();
       graphics.blit(RenderPipelines.GUI_TEXTURED, LOADING_TEXTURE, left, top, 0F, 0F,
-         widthForHeight(height), height, WIDTH, HEIGHT, WIDTH, HEIGHT, textureColor(color));
+         widthForHeight(height), height, WIDTH, HEIGHT, WIDTH, HEIGHT, color | 0x00FFFFFF);
    }
 
+   /** Raster aspect ratio, used to centre the loading logo. */
    public static int widthForHeight(int height) {
       return Math.max(1, Math.round(height * WIDTH / (float)HEIGHT));
+   }
+
+   /** Wordmark width at a given text height, used to right-align the menu mark. */
+   public static int wordmarkWidth(int height) {
+      return Math.max(1, Math.round(Minecraft.getInstance().font.width(WORDMARK) * height / FONT_HEIGHT));
    }
 }

@@ -9,3 +9,6 @@ run/
 *.jfr
 
 run-*/
+
+/logs/
+/dist/*.jar

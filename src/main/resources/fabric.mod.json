@@ -13,6 +13,7 @@
   },
   "icon": "assets/schizo/textures/emblem_icon.png",
   "description": "Schizo: an independent client-side Fabric fork built on the Open Zio source architecture.",
+  "license": "MIT",
   "environment": "client",
   "accessWidener": "schizo.accesswidener",
   "entrypoints": {
