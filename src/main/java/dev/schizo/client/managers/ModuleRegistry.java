@@ -86,6 +86,7 @@ public final class ModuleRegistry extends Registry<Module> implements ClientAcce
       if (!this.registerModule(new dev.schizo.client.modules.misc.AntiSpamModule())) throw new IllegalStateException("Registration rejected AntiSpamModule");
       if (!this.registerModule(new dev.schizo.client.modules.exploit.AntiVanishModule())) throw new IllegalStateException("Registration rejected AntiVanishModule");
       if (!this.registerModule(new dev.schizo.client.modules.exploit.BlinkModule())) throw new IllegalStateException("Registration rejected BlinkModule");
+      if (!this.registerModule(new dev.schizo.client.modules.exploit.PingBypassModule())) throw new IllegalStateException("Registration rejected PingBypassModule");
       if (!this.registerModule(new dev.schizo.client.modules.movement.AvoidModule())) throw new IllegalStateException("Registration rejected AvoidModule");
       if (!this.registerModule(new dev.schizo.client.modules.combat.ArrowsModule())) throw new IllegalStateException("Registration rejected ArrowsModule");
       if (!this.registerModule(new dev.schizo.client.modules.combat.AuraModule())) throw new IllegalStateException("Registration rejected AuraModule");
