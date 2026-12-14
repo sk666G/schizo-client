@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
@@ -36,7 +37,7 @@ import net.minecraft.world.entity.player.Player;
 
 public final class TotemPopTracker implements ClientAccess {
    private final Map<String, Integer> popCounts = new ConcurrentHashMap<>();
-   private final Map<String, Long> disconnectTimes = new ConcurrentHashMap<>();
+   private final Map<String, Long> disconnectTimesNanos = new ConcurrentHashMap<>();
    private final Map<UUID, String> profileNames = new ConcurrentHashMap<>();
    private volatile long sessionGeneration;
 
@@ -70,9 +71,9 @@ public final class TotemPopTracker implements ClientAccess {
          }
       }
 
-      long nowMillis = System.currentTimeMillis();
-      this.disconnectTimes.entrySet().removeIf(entry -> {
-         if (entry.getValue() + 120000L >= nowMillis) {
+      long nowNanos = System.nanoTime();
+      this.disconnectTimesNanos.entrySet().removeIf(entry -> {
+         if (!DisconnectRetention.expired(entry.getValue(), nowNanos)) {
             return false;
          }
          this.popCounts.remove(entry.getKey());
@@ -93,7 +94,7 @@ public final class TotemPopTracker implements ClientAccess {
    private void resetSession() {
       this.sessionGeneration++;
       this.popCounts.clear();
-      this.disconnectTimes.clear();
+      this.disconnectTimesNanos.clear();
       this.profileNames.clear();
    }
 
@@ -135,19 +136,30 @@ public final class TotemPopTracker implements ClientAccess {
                continue;
             }
             this.profileNames.put(profile.id(), profile.name());
-            this.disconnectTimes.remove(profile.name());
+            this.disconnectTimesNanos.remove(profile.name());
          }
       }
 
       if (event.getPacket() instanceof ClientboundPlayerInfoRemovePacket playerInfoRemovePacket) {
-         long disconnectedAt = System.currentTimeMillis();
+         long disconnectedAtNanos = System.nanoTime();
          for (UUID removedId : playerInfoRemovePacket.profileIds()) {
             String removedName = this.profileNames.remove(removedId);
             if (removedName != null) {
-               this.disconnectTimes.put(removedName, disconnectedAt);
+               this.disconnectTimesNanos.put(removedName, disconnectedAtNanos);
             }
          }
       }
    }
 
+   // Only elapsed time is meaningful here; nanoTime has an arbitrary origin.
+   static final class DisconnectRetention {
+      private static final long RETENTION_NANOS = TimeUnit.SECONDS.toNanos(120);
+
+      private DisconnectRetention() {}
+
+      static boolean expired(long disconnectedAtNanos, long nowNanos) {
+         // Subtraction is safe across nanoTime's signed wrap for short intervals.
+         return nowNanos - disconnectedAtNanos > RETENTION_NANOS;
+      }
+   }
 }
