@@ -223,14 +223,27 @@ public final class MapDataCache implements ClientAccess {
    private void cacheNamedMap(ItemStack stack) {
       if (stack.getItem() == Items.FILLED_MAP && stack.has(DataComponents.CUSTOM_NAME)) {
          String name = stack.getHoverName().getString();
-         if (this.mapDataByName.size() >= MapCacheReader.MAX_MAPS && !this.mapDataByName.containsKey(name)) {
-            return;
-         }
-         MapId mapId = (MapId)stack.getOrDefault(DataComponents.MAP_ID, new MapId(-1));
-         this.mapDataByName.compute(name, (ignoredName, previousData) -> {
+         NamedMapUpdates.remember(this.mapDataByName, name, () -> {
+            MapId mapId = (MapId)stack.getOrDefault(DataComponents.MAP_ID, new MapId(-1));
             ClientLevel level = ClientAccess.schizoMinecraft.level;
             return MapItem.getSavedData(mapId, level);
          });
+      }
+   }
+
+   // A missing world lookup is not evidence that the cached map has been deleted.
+   // In particular, named fallback maps may have no live map id in this session.
+   static final class NamedMapUpdates {
+      private NamedMapUpdates() {}
+
+      static <T> void remember(Map<String, T> cache, String name, java.util.function.Supplier<T> lookup) {
+         if (cache.size() >= MapCacheReader.MAX_MAPS && !cache.containsKey(name)) {
+            return;
+         }
+         T current = lookup.get();
+         if (current != null) {
+            cache.put(name, current);
+         }
       }
    }
 
