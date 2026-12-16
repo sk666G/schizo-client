@@ -41,4 +41,33 @@ class MapCacheReaderTest {
          assertThrows(IOException.class, () -> MapCacheReader.read(path, (scale, colors) -> fail("Unexpected decode")));
       }
    }
+
+   private Path writeTwoMaps(String first, String second) throws IOException {
+      Path path = directory.resolve("two-maps.data");
+      try (var output = new DataOutputStream(new DeflaterOutputStream(Files.newOutputStream(path)))) {
+         output.writeInt(2);
+         output.writeUTF(first);
+         output.writeByte(1);
+         output.write(new byte[16384]);
+         output.writeUTF(second);
+         output.writeByte(2);
+         output.write(new byte[16384]);
+      }
+      return path;
+   }
+
+   @Test
+   void rejectsDuplicateNamesInsteadOfSilentlyReplacingTheFirstRecord() throws IOException {
+      Path path = writeTwoMaps("same", "same");
+      var failure = assertThrows(IOException.class,
+         () -> MapCacheReader.read(path, (scale, colors) -> (int) scale));
+      assertEquals("Duplicate map name in cache", failure.getMessage());
+   }
+
+   @Test
+   void distinctNamesRetainBothLegacyRecords() throws IOException {
+      Path path = writeTwoMaps("first", "second");
+      assertEquals(java.util.Map.of("first", 1, "second", 2),
+         MapCacheReader.read(path, (scale, colors) -> (int) scale));
+   }
 }
